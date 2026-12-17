@@ -1,7 +1,7 @@
 "use client";
 
-import React from "react";
-import { motion, useReducedMotion } from "framer-motion";
+import React, { useRef } from "react";
+import { motion, useInView, useReducedMotion } from "framer-motion";
 import { EASE, DURATIONS, useResponsiveMotion } from "./motion-config";
 
 interface ImageRevealProps {
@@ -17,6 +17,8 @@ export function ImageReveal({
   className = "",
   delay = 0,
 }: ImageRevealProps) {
+  const ref = useRef<HTMLDivElement | null>(null);
+  const inView = useInView(ref, { once: true, amount: 0.08 });
   const shouldReduceMotion = useReducedMotion();
   const { isMobile } = useResponsiveMotion();
 
@@ -28,38 +30,40 @@ export function ImageReveal({
   }
 
   return (
-    <motion.div
-      initial={
-        isMobile
-          ? { opacity: 0, y: 18 }
-          : { clipPath: initialClip, opacity: 0.4 }
-      }
-      whileInView={
-        isMobile
-          ? { opacity: 1, y: 0 }
-          : { clipPath: "inset(0% 0 0 0)", opacity: 1 }
-      }
-      viewport={{ once: true, amount: 0.2 }}
-      transition={{
-        duration: isMobile ? DURATIONS.card : DURATIONS.image,
-        delay,
-        ease: EASE,
-      }}
-      className={`overflow-hidden ${className}`}
-    >
+    <div ref={ref} className={`overflow-hidden ${className}`}>
       <motion.div
-        initial={isMobile ? { scale: 1 } : { scale: 1.15 }}
-        whileInView={{ scale: 1 }}
-        viewport={{ once: true, amount: 0.2 }}
+        initial={
+          isMobile
+            ? { opacity: 0, y: 16 }
+            : { clipPath: initialClip, opacity: 0.5 }
+        }
+        animate={
+          inView
+            ? isMobile
+              ? { opacity: 1, y: 0 }
+              : { clipPath: "inset(0% 0 0 0)", opacity: 1 }
+            : undefined
+        }
         transition={{
-          duration: isMobile ? DURATIONS.card : DURATIONS.cinematic,
+          duration: isMobile ? DURATIONS.card : DURATIONS.image,
           delay,
           ease: EASE,
         }}
         className="w-full h-full"
       >
-        {children}
+        <motion.div
+          initial={isMobile ? { scale: 1 } : { scale: 1.12 }}
+          animate={inView ? { scale: 1 } : undefined}
+          transition={{
+            duration: isMobile ? DURATIONS.card : DURATIONS.cinematic,
+            delay,
+            ease: EASE,
+          }}
+          className="w-full h-full"
+        >
+          {children}
+        </motion.div>
       </motion.div>
-    </motion.div>
+    </div>
   );
 }

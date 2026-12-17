@@ -30,6 +30,8 @@ interface RoomSearchBarProps {
   onSearchSubmit: () => void;
   onOpenFilters: () => void;
   activeFilterCount: number;
+  embeddedInHero?: boolean;
+  openCheckInSignal?: number;
 }
 
 export function RoomSearchBar({
@@ -44,6 +46,8 @@ export function RoomSearchBar({
   onSearchSubmit,
   onOpenFilters,
   activeFilterCount,
+  embeddedInHero = false,
+  openCheckInSignal = 0,
 }: RoomSearchBarProps) {
   const [localInput, setLocalInput] = useState(query);
   const [dateOpen, setDateOpen] = useState(false);
@@ -60,6 +64,18 @@ export function RoomSearchBar({
   useEffect(() => {
     setLocalInput(query);
   }, [query]);
+
+  // Open check-in calendar when triggered from hero "Check Availability" action
+  useEffect(() => {
+    if (!openCheckInSignal) return;
+    barWrapperRef.current?.scrollIntoView({
+      behavior: "smooth",
+      block: "center",
+    });
+    setActivePicker("checkIn");
+    setDateOpen(true);
+    setGuestsOpen(false);
+  }, [openCheckInSignal]);
 
   // 300ms debounced search
   useEffect(() => {
@@ -122,17 +138,23 @@ export function RoomSearchBar({
 
   return (
     <>
-      {/* Main Floating Search Bar overlapping bottom of hero */}
+      {/* Floating Reservation & Keyword Search Bar */}
       <div
         ref={barWrapperRef}
-        className="relative z-30 -mt-10 sm:-mt-12 px-5 sm:px-8"
+        className={
+          embeddedInHero
+            ? "relative z-30 w-full max-w-[1600px] mx-auto px-5 sm:px-8 lg:px-12 xl:px-16 2xl:px-20"
+            : "relative z-30 -mt-10 sm:-mt-12 px-5 sm:px-8"
+        }
       >
         <motion.div
           ref={searchAreaRef}
-          initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 30 }}
+          initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.65, ease: EASE }}
-          className="relative w-full max-w-[1280px] mx-auto bg-white rounded-[20px] border border-[#E7E8EB] shadow-[0_20px_50px_-14px_rgba(15,20,28,0.12)]"
+          transition={{ duration: 0.6, ease: EASE }}
+          className={`relative w-full ${
+            embeddedInHero ? "" : "max-w-[1280px] mx-auto"
+          } bg-white rounded-[20px] border border-[#E7E8EB] shadow-[0_20px_50px_-14px_rgba(15,20,28,0.1)]`}
         >
           <form
             onSubmit={(e) => {
@@ -274,7 +296,7 @@ export function RoomSearchBar({
                 type="submit"
                 className="w-full lg:w-auto h-[54px] lg:h-[60px] px-7 rounded-2xl bg-[#1B2236] hover:bg-[#0E1422] text-white text-[15px] font-medium transition-colors cursor-pointer whitespace-nowrap"
               >
-                Search Rooms
+                Check Availability
               </button>
             </motion.div>
           </form>

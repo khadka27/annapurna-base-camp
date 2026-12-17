@@ -6,7 +6,7 @@ import { BookingModal } from "@/components/BookingModal";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { ScrollProgress } from "@/components/animations/ScrollProgress";
 import { PageTransition } from "@/components/animations/PageTransition";
-import { InnerPageHero } from "@/components/shared/InnerPageHero";
+import { ContactHero } from "@/components/contact/ContactHero";
 import { ContactExperience } from "@/components/contact/ContactExperience";
 import {
   SITE_URL,
@@ -74,16 +74,7 @@ export default function ContactPage() {
 
       <main className="flex-1">
         <PageTransition>
-          <InnerPageHero
-            eyebrow="Guesthouse Reception"
-            headingRegular="Let's Plan"
-            headingAccent="Your Stay."
-            description="Reach our hosts directly for room reservations, trekking guide support, trail updates, or emergency altitude assistance at 4,130 metres."
-            imageSrc="/images/gallery/guest-house-lodge-patio.jpg"
-            imageAlt="Annapurna Guest House exterior courtyard surrounded by mountain peaks"
-            breadcrumbs={[{ label: "Contact" }]}
-            metaPill="24/7 Reception Desk"
-          />
+          <ContactHero />
 
           <ContactExperience />
         </PageTransition>

@@ -153,7 +153,7 @@ export function ExperiencesShowcase() {
   }));
 
   return (
-    <div className="bg-white text-[#0F141C]">
+    <div id="experiences-collection" className="scroll-mt-24 bg-white text-[#0F141C]">
       {/* SECTION ONE — IMMERSIVE INTRODUCTION */}
       <section className="w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20 py-14 sm:py-20 lg:py-24">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-14 items-center">

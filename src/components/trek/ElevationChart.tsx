@@ -152,9 +152,10 @@ export function ElevationChart() {
 
   return (
     <section
+      id="elevation-profile"
       ref={chartRef}
       aria-label="10-Day Elevation Profile"
-      className="w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20 pt-14 sm:pt-20 pb-4"
+      className="scroll-mt-24 w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20 pt-14 sm:pt-20 pb-4"
     >
       <div className="rounded-[24px] border border-[#E7E8EB] bg-white p-5 sm:p-8 lg:p-10 shadow-[0_12px_36px_rgba(15,20,28,0.04)]">
         {/* Header & Active Day Readout */}

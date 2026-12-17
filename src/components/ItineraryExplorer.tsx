@@ -376,7 +376,7 @@ export function ItineraryExplorer() {
   );
 
   return (
-    <section id="itinerary" className="py-16 sm:py-24 lg:py-28 bg-white">
+    <section id="itinerary" className="scroll-mt-20 py-16 sm:py-24 lg:py-28 bg-white">
       <Container className="space-y-10 lg:space-y-14">
         <SectionHeading
           eyebrow="10-Day Route Overview"

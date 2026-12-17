@@ -44,8 +44,9 @@ const TREK_FACTS = [
 export function TrekOverviewStrip() {
   return (
     <section
+      id="trek-overview"
       aria-label="Annapurna Base Camp Trek overview"
-      className="w-full bg-[#F7F8FA] border-b border-[#E7E8EB]"
+      className="scroll-mt-24 w-full bg-[#F7F8FA] border-b border-[#E7E8EB]"
     >
       <div className="w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20">
         <ScrollReveal y={18} scale={1}>

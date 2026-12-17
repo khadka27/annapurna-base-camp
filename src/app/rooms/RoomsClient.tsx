@@ -198,6 +198,7 @@ function RoomsExperienceInner() {
     createDefaultFilters("grid")
   );
   const [filtersOpen, setFiltersOpen] = useState(false);
+  const [checkInSignal, setCheckInSignal] = useState(0);
   const [quickViewRoom, setQuickViewRoom] = useState<RoomItem | null>(null);
   const [lightboxState, setLightboxState] = useState<{
     room: RoomItem;
@@ -392,6 +393,10 @@ function RoomsExperienceInner() {
     resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [refreshAvailabilityData]);
 
+  const handleExploreRooms = useCallback(() => {
+    resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, []);
+
   const handleClearNonDateFilters = useCallback(() => {
     setFilters((prev) => ({
       ...createDefaultFilters(prev.viewMode),
@@ -507,32 +512,43 @@ function RoomsExperienceInner() {
 
       <main className="flex-1">
         <PageTransition>
-        {/* Compact Cinematic Hero */}
-        <RoomsHero />
-
-        {/* Overlapping Floating Reservation & Keyword Search Bar */}
-        <RoomSearchBar
-          query={filters.q}
-          onQueryChange={(q) => setFilters((prev) => ({ ...prev, q }))}
+        {/* Asymmetrical Split-Screen Hero + Anchored Reservation Search */}
+        <RoomsHero
+          rooms={roomsData}
+          bookings={liveBookings}
           checkIn={filters.checkIn}
           checkOut={filters.checkOut}
-          onDatesChange={(checkIn, checkOut) =>
-            setFilters((prev) => ({ ...prev, checkIn, checkOut }))
+          onExploreRooms={handleExploreRooms}
+          onCheckAvailability={() => setCheckInSignal((n) => n + 1)}
+          onInspectRoom={(room) => setQuickViewRoom(room)}
+          searchBar={
+            <RoomSearchBar
+              embeddedInHero
+              openCheckInSignal={checkInSignal}
+              query={filters.q}
+              onQueryChange={(q) => setFilters((prev) => ({ ...prev, q }))}
+              checkIn={filters.checkIn}
+              checkOut={filters.checkOut}
+              onDatesChange={(checkIn, checkOut) =>
+                setFilters((prev) => ({ ...prev, checkIn, checkOut }))
+              }
+              guests={filters.guests}
+              maxCapacity={maxRoomCapacity}
+              onGuestsChange={(guests) =>
+                setFilters((prev) => ({ ...prev, guests }))
+              }
+              onSearchSubmit={handleSearchSubmit}
+              onOpenFilters={() => setFiltersOpen(true)}
+              activeFilterCount={activeChips.length}
+            />
           }
-          guests={filters.guests}
-          maxCapacity={maxRoomCapacity}
-          onGuestsChange={(guests) =>
-            setFilters((prev) => ({ ...prev, guests }))
-          }
-          onSearchSubmit={handleSearchSubmit}
-          onOpenFilters={() => setFiltersOpen(true)}
-          activeFilterCount={activeChips.length}
         />
 
         {/* Results Workspace */}
         <section
+          id="rooms-listings"
           ref={resultsRef}
-          className="w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20 pt-8 sm:pt-10 pb-16 sm:pb-20"
+          className="scroll-mt-24 w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20 pt-6 sm:pt-8 pb-16 sm:pb-20"
         >
           {/* Compact Results Header & Toolbar */}
           <div className="flex flex-col gap-5 pb-6 border-b border-[#E7E8EB]">
@@ -758,8 +774,17 @@ export default function RoomsClient() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-white">
-          <div className="w-full h-[380px] bg-[#1B2236]/10 animate-pulse" />
+        <div className="min-h-screen bg-white pt-28">
+          <div className="max-w-[1600px] mx-auto px-5 sm:px-8 lg:px-12 xl:px-16">
+            <div className="flex flex-col lg:flex-row gap-10 items-center">
+              <div className="w-full lg:w-[42%] space-y-4">
+                <div className="h-4 w-44 rounded bg-[#F2F3F5] animate-pulse" />
+                <div className="h-16 w-4/5 rounded-xl bg-[#F2F3F5] animate-pulse" />
+                <div className="h-14 w-3/4 rounded-xl bg-[#F2F3F5] animate-pulse" />
+              </div>
+              <div className="w-full lg:w-[58%] aspect-[14/10] rounded-[24px] bg-[#F2F3F5] animate-pulse" />
+            </div>
+          </div>
           <div className="max-w-[1440px] mx-auto px-5 sm:px-10 py-12">
             <RoomSkeleton count={3} view="grid" />
           </div>

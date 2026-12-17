@@ -37,7 +37,10 @@ export function ContactExperience() {
   return (
     <div className="bg-white text-[#0F141C]">
       {/* Main Split Section: Left 45% Contact Details / Right 55% Interactive Form */}
-      <section className="w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20 py-14 sm:py-20 lg:py-24">
+      <section
+        id="contact-channels"
+        className="scroll-mt-24 w-full max-w-[1440px] mx-auto px-5 sm:px-6 md:px-10 lg:px-14 xl:px-20 py-14 sm:py-20 lg:py-24"
+      >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-16 items-start">
           {/* Left 45% (5 columns) */}
           <div className="lg:col-span-5 space-y-8">
@@ -246,7 +249,10 @@ export function ContactExperience() {
 
           {/* Right 55% (7 columns): Premium Contact Form */}
           <ScrollReveal delay={0.1} className="lg:col-span-7">
-            <div className="bg-[#F7F8FA] p-6 sm:p-9 lg:p-10 rounded-[24px] border border-[#E7E8EB] space-y-6">
+            <div
+              id="contact-form"
+              className="scroll-mt-28 bg-[#F7F8FA] p-6 sm:p-9 lg:p-10 rounded-[24px] border border-[#E7E8EB] space-y-6"
+            >
               <div className="space-y-1.5 border-b border-[#E7E8EB] pb-5">
                 <p className="text-[12px] uppercase tracking-[0.14em] font-semibold text-[#C49552]">
                   Direct Inquiry
