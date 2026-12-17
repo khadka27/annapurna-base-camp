@@ -4,6 +4,7 @@ import "./globals.css";
 import { CmsProvider } from "@/context/CmsContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { NextAuthProvider } from "@/components/NextAuthProvider";
+import { NetworkStatusOverlay } from "@/components/NetworkStatusOverlay";
 
 const interTight = Inter_Tight({
   variable: "--font-inter-tight",
@@ -153,6 +154,7 @@ export default function RootLayout({
           <CmsProvider>
             <ToastProvider>
               {children}
+              <NetworkStatusOverlay />
             </ToastProvider>
           </CmsProvider>
         </NextAuthProvider>
