@@ -1,19 +1,22 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Inter_Tight, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { CmsProvider } from "@/context/CmsContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { NextAuthProvider } from "@/components/NextAuthProvider";
-import { SnowEffect } from "@/components/SnowEffect";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const interTight = Inter_Tight({
+  variable: "--font-inter-tight",
   subsets: ["latin"],
+  display: "swap",
 });
 
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
+const playfairDisplay = Playfair_Display({
+  variable: "--font-playfair-italic",
   subsets: ["latin"],
+  style: ["italic"],
+  weight: ["600"],
+  display: "swap",
 });
 
 import {
@@ -128,7 +131,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}
+      className={`${interTight.variable} ${playfairDisplay.variable} h-full antialiased`}
       suppressHydrationWarning
     >
       <head>
@@ -149,7 +152,6 @@ export default function RootLayout({
         <NextAuthProvider>
           <CmsProvider>
             <ToastProvider>
-              <SnowEffect />
               {children}
             </ToastProvider>
           </CmsProvider>

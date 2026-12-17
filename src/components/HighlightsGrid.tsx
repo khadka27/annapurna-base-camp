@@ -1,157 +1,84 @@
 "use client";
 
 import React from "react";
+import { Container } from "@/components/layout/Container";
+import { SectionHeading } from "@/components/shared/SectionHeading";
 
-interface HighlightItem {
-  id: string;
-  title: string;
-  category: string;
-  description: string;
-  badge: string;
-  badgeBg: string;
-  iconSvg: React.ReactNode;
-}
-
-const HIGHLIGHTS: HighlightItem[] = [
+const HIGHLIGHTS = [
   {
     id: "sanctuary",
     title: "360° Mountain Sanctuary",
-    category: "Natural Wonder",
+    category: "4,130 m Basin",
     description:
-      "Stand in the middle of a colossal mountain basin enclosed by Annapurna I (8,091m), Annapurna South (7,219m), Hiunchuli, and Fishtail Peak.",
-    badge: "4,130m Altitude",
-    badgeBg: "bg-[#4F9CF9] text-white",
-    iconSvg: (
-      <svg className="w-6 h-6 text-[#4F9CF9]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-      </svg>
-    ),
+      "Stand inside a colossal natural amphitheater enclosed by Annapurna I (8,091m), Annapurna South (7,219m), Hiunchuli, and Machhapuchhre.",
   },
   {
     id: "fishtail",
     title: "Sacred Fishtail Peak",
-    category: "Iconic Mountain",
+    category: "6,993 m",
     description:
-      "Gaze up at Machhapuchhre (6,993m), the sacred unclimbed holy peak revered as the home of Lord Shiva.",
-    badge: "Sacred Peak",
-    badgeBg: "bg-[#0F172A] text-white",
-    iconSvg: (
-      <svg className="w-6 h-6 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M5 11l7-7 7 7M5 19l7-7 7 7" />
-      </svg>
-    ),
+      "Gaze directly up at Machhapuchhre, the sacred unclimbed peak revered across Nepal.",
   },
   {
     id: "poonhill",
     title: "Poon Hill Sunrise",
-    category: "Panoramic Viewpoint",
+    category: "3,210 m Viewpoint",
     description:
-      "Experience one of the world's most famous Himalayan sunrise viewpoints with views spanning Dhaulagiri and Annapurna massifs.",
-    badge: "3,210m Viewpoint",
-    badgeBg: "bg-[#F97316] text-white",
-    iconSvg: (
-      <svg className="w-6 h-6 text-[#F97316]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z" />
-      </svg>
-    ),
+      "Experience wide panoramic sunrise vistas across the Dhaulagiri and Annapurna ranges along the extended route.",
   },
   {
     id: "hotsprings",
     title: "Jhinu Hot Springs",
-    category: "Relaxation",
+    category: "Modi Khola Valley",
     description:
-      "Soothe your legs in natural geothermal hot spring pools nestled directly on the banks of the rushing Modi Khola river.",
-    badge: "Riverside Thermal",
-    badgeBg: "bg-[#16A34A] text-white",
-    iconSvg: (
-      <svg className="w-6 h-6 text-[#16A34A]" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z" />
-      </svg>
-    ),
+      "Rest tired legs in natural geothermal hot spring pools beside the rushing Modi Khola river on your descent.",
   },
   {
     id: "gurung",
-    title: "Gurung Heritage & Lodges",
-    category: "Culture",
+    title: "Gurung Heritage & Tea Houses",
+    category: "Local Hospitality",
     description:
-      "Stay in warm, family-operated mountain tea houses, savor traditional Dal Bhat, and experience Gurung culture.",
-    badge: "Local Culture",
-    badgeBg: "bg-[#0F172A] text-white",
-    iconSvg: (
-      <svg className="w-6 h-6 text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-      </svg>
-    ),
+      "Stay in family-run mountain lodges, savor hot Dal Bhat, and experience warm Gurung hospitality.",
   },
   {
     id: "rhododendron",
-    title: "Rhododendron Blooms",
-    category: "Nature",
+    title: "Rhododendron Forests",
+    category: "Spring Trail",
     description:
-      "Trek through ancient spring forests bursting with scarlet, pink, and white national flowers of Nepal.",
-    badge: "Spring Highlight",
-    badgeBg: "bg-[#16A34A] text-white",
-    iconSvg: (
-      <svg className="w-6 h-6 text-pink-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />
-      </svg>
-    ),
+      "Walk beneath ancient forests bursting with scarlet, pink, and white rhododendron blossoms in spring.",
   },
 ];
 
 export function HighlightsGrid() {
   return (
-    <section id="highlights" className="py-14 sm:py-16 bg-[#395371] text-white relative overflow-hidden">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-8">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-[#4F9CF9] text-xs font-bold uppercase tracking-wider border border-white/15">
-            <span>Expedition Wonders</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Unforgettable Highlights of ABC Trek
-          </h2>
-          <p className="text-slate-400 text-base sm:text-lg">
-            From hot thermal springs to golden mountain sunrises and 8,000m summits, experience the finest trekking features Nepal has to offer.
-          </p>
-        </div>
+    <section
+      id="highlights"
+      className="py-16 sm:py-24 bg-[#F7F9FA] border-t border-b border-[#E1E7EA]"
+    >
+      <Container className="space-y-12">
+        <SectionHeading
+          eyebrow="Route Wonders"
+          title="Highlights Along the Annapurna Trail"
+          description="From riverside thermal springs and rhododendron valleys to golden sunrise at 4,130 metres."
+        />
 
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-x-8 gap-y-10">
           {HIGHLIGHTS.map((item) => (
             <div
               key={item.id}
-              className="glass-card-dark rounded-3xl p-8 border border-white/15 hover:border-[#4F9CF9]/40 transition-all duration-300 transform hover:-translate-y-1.5 space-y-4 group flex flex-col justify-between"
+              className="pt-6 border-t border-[#E1E7EA] space-y-2.5"
             >
-              <div className="space-y-4">
-                <div className="flex items-center justify-between">
-                  <div className="w-12 h-12 rounded-2xl bg-white/10 flex items-center justify-center group-hover:scale-110 transition-transform">
-                    {item.iconSvg}
-                  </div>
-                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${item.badgeBg}`}>
-                    {item.badge}
-                  </span>
-                </div>
-
-                <div className="space-y-2">
-                  <span className="text-xs font-mono text-[#4F9CF9] uppercase tracking-wider">
-                    {item.category}
-                  </span>
-                  <h3 className="text-xl font-bold text-white group-hover:text-[#4F9CF9] transition-colors">
-                    {item.title}
-                  </h3>
-                  <p className="text-slate-300 text-sm leading-relaxed">
-                    {item.description}
-                  </p>
-                </div>
-              </div>
-
-              <div className="pt-4 border-t border-white/10 flex items-center justify-between text-xs font-semibold text-slate-400 group-hover:text-white transition-colors">
-                <span>Explore Details</span>
-                <span className="text-[#4F9CF9]">→</span>
-              </div>
+              <p className="text-[11px] font-semibold tracking-[0.12em] uppercase text-[#C58A3C]">
+                {item.category}
+              </p>
+              <h3 className="text-card-title text-[#14242D]">{item.title}</h3>
+              <p className="text-sm sm:text-base text-[#53616B] leading-[1.7]">
+                {item.description}
+              </p>
             </div>
           ))}
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

@@ -1,199 +1,686 @@
 "use client";
 
-import React, { useState } from "react";
-import { AdminNavbar } from "@/components/AdminNavbar";
-import { useCms, GalleryItem } from "@/context/CmsContext";
+import React, { useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
+import {
+  AlertTriangle,
+  Check,
+  ImagePlus,
+  LayoutGrid,
+  List,
+  Loader2,
+  Trash2,
+  Upload,
+  X,
+} from "lucide-react";
+import { useCms, type GalleryItem } from "@/context/CmsContext";
 import { useToast } from "@/context/ToastContext";
-import { Camera, Plus, Trash2, Folder, Loader2 } from "lucide-react";
-import { CustomSelect } from "@/components/CustomSelect";
+import { AdminLayout } from "@/components/admin/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/shared/PageHeader";
+import { SearchInput } from "@/components/admin/shared/SearchInput";
+import { EmptyState } from "@/components/admin/shared/EmptyState";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
+
+const GALLERY_CATEGORY_OPTIONS = [
+  "Guest House",
+  "Restaurant & Dining",
+  "Mountains & Peaks",
+  "Lodge Life",
+  "Sanctuary",
+  "Suites",
+  "Dining",
+  "Peaks",
+];
 
 export default function AdminGalleryPage() {
-  const { gallery, addGalleryItem, deleteGalleryItem } = useCms();
-  const { toast, confirmModal } = useToast();
+  const { gallery, rooms, addGalleryItem, deleteGalleryItem } = useCms();
+  const { toast } = useToast();
+  const shouldReduceMotion = useReducedMotion();
 
-  const [newGalTitle, setNewGalTitle] = useState("");
-  const [newGalCategory, setNewGalCategory] = useState<GalleryItem["category"]>("Sanctuary");
-  const [newGalUrl, setNewGalUrl] = useState("");
-  const [uploadingGalImage, setUploadingGalImage] = useState(false);
+  const [view, setView] = useState<"grid" | "list">("grid");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [categoryFilter, setCategoryFilter] = useState("all");
+  const [sortOrder, setSortOrder] = useState<"newest" | "oldest" | "title">(
+    "newest"
+  );
 
-  const handleFileUpload = async (file: File) => {
-    if (!file) return;
-    setUploadingGalImage(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-      const res = await fetch("/api/upload", { method: "POST", body: formData });
-      const data = await res.json();
-      if (data.success && data.url) {
-        setNewGalUrl(data.url);
-        toast.success("Gallery image uploaded successfully!", "Upload Complete");
-      } else {
-        toast.error("Upload failed: " + (data.message || "Unknown error"), "Upload Failed");
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [inspectorItem, setInspectorItem] = useState<GalleryItem | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<GalleryItem | null>(null);
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+
+  // Upload Panel state
+  const [uploadCategory, setUploadCategory] = useState("Guest House");
+  const [customTitle, setCustomTitle] = useState("");
+  const [customUrl, setCustomUrl] = useState("");
+  const [dragOver, setDragOver] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState<{
+    done: number;
+    total: number;
+  } | null>(null);
+  const [mutating, setMutating] = useState(false);
+
+  const availableCategories = useMemo(() => {
+    const set = new Set<string>();
+    for (const g of gallery) {
+      if (g.category?.trim()) set.add(g.category.trim());
+    }
+    return Array.from(set);
+  }, [gallery]);
+
+  const filteredItems = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    const list = gallery.filter((g) => {
+      if (categoryFilter !== "all" && g.category !== categoryFilter)
+        return false;
+      if (!q) return true;
+      return (
+        g.title.toLowerCase().includes(q) ||
+        g.category.toLowerCase().includes(q) ||
+        g.imageUrl.toLowerCase().includes(q)
+      );
+    });
+
+    if (sortOrder === "title") {
+      return [...list].sort((a, b) => a.title.localeCompare(b.title));
+    }
+    if (sortOrder === "oldest") {
+      return [...list].reverse();
+    }
+    return list;
+  }, [gallery, categoryFilter, searchQuery, sortOrder]);
+
+  const handleMultiFileUpload = async (files: FileList | File[]) => {
+    const arr = Array.from(files).filter((f) => f.type.startsWith("image/"));
+    if (arr.length === 0) return;
+
+    setUploadProgress({ done: 0, total: arr.length });
+    let uploadedCount = 0;
+
+    for (let i = 0; i < arr.length; i++) {
+      const file = arr[i];
+      try {
+        const fd = new FormData();
+        fd.append("file", file);
+        const res = await fetch("/api/upload", { method: "POST", body: fd });
+        const data = await res.json();
+        if (data?.success && data?.url) {
+          const cleanName =
+            arr.length === 1 && customTitle.trim()
+              ? customTitle.trim()
+              : file.name.replace(/\.[^.]+$/, "").replace(/[-_]+/g, " ");
+          await addGalleryItem({
+            title: cleanName,
+            category: uploadCategory,
+            imageUrl: data.url,
+          });
+          uploadedCount++;
+        }
+      } catch {
+        // Continue remaining uploads
       }
-    } catch (err) {
-      toast.error("Error uploading file to server", "Upload Error");
-    } finally {
-      setUploadingGalImage(false);
+      setUploadProgress({ done: i + 1, total: arr.length });
+    }
+
+    setUploadProgress(null);
+    setCustomTitle("");
+    if (uploadedCount > 0) {
+      toast.success(
+        `Uploaded and published ${uploadedCount} photograph${
+          uploadedCount === 1 ? "" : "s"
+        }.`
+      );
+    } else {
+      toast.error("Failed to upload selected image(s).");
     }
   };
 
-  const handleCreateGallery = async (e: React.FormEvent) => {
+  const handleUrlPublish = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newGalTitle.trim() || !newGalUrl.trim()) {
-      toast.warning("Please provide both photo title and image URL.", "Validation Error");
+    if (!customTitle.trim() || !customUrl.trim()) {
+      toast.warning("Enter both an image caption and image URL.");
       return;
     }
-    const ok = await confirmModal({
-      title: "Publish Gallery Photo",
-      message: `Publish photo "${newGalTitle.trim()}" to the ${newGalCategory} gallery live?`,
-      confirmText: "Publish Photo",
-      type: "success",
-    });
-    if (!ok) return;
-
-    await addGalleryItem({
-      title: newGalTitle.trim(),
-      category: newGalCategory,
-      imageUrl: newGalUrl.trim(),
-    });
-    const photoTitle = newGalTitle.trim();
-    setNewGalTitle("");
-    setNewGalUrl("");
-    toast.success(`Gallery photo "${photoTitle}" published live!`, "Photo Published");
+    setMutating(true);
+    try {
+      await addGalleryItem({
+        title: customTitle.trim(),
+        category: uploadCategory,
+        imageUrl: customUrl.trim(),
+      });
+      toast.success(`Published "${customTitle.trim()}" to gallery.`);
+      setCustomTitle("");
+      setCustomUrl("");
+    } finally {
+      setMutating(false);
+    }
   };
 
-  const handleDeleteGallery = async (id: string, title: string) => {
-    const ok = await confirmModal({
-      title: "Delete Gallery Photo",
-      message: `Are you sure you want to delete photo "${title}"?`,
-      confirmText: "Delete Photo",
-      type: "danger",
-    });
-    if (ok) {
-      await deleteGalleryItem(id);
-      toast.success(`Photo "${title}" removed from gallery.`);
+  const toggleSelect = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
+    );
+  };
+
+  const isUrlReferencedInRooms = (imageUrl: string) =>
+    rooms.filter((r) => r.images.includes(imageUrl)).map((r) => r.name);
+
+  const handleDeleteOne = async () => {
+    if (!deleteTarget || mutating) return;
+    setMutating(true);
+    try {
+      await deleteGalleryItem(deleteTarget.id);
+      if (inspectorItem?.id === deleteTarget.id) setInspectorItem(null);
+      setSelectedIds((prev) => prev.filter((id) => id !== deleteTarget.id));
+      toast.success(`Deleted "${deleteTarget.title}".`);
+      setDeleteTarget(null);
+    } finally {
+      setMutating(false);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedIds.length === 0 || mutating) return;
+    setMutating(true);
+    try {
+      for (const id of selectedIds) {
+        await deleteGalleryItem(id);
+      }
+      toast.success(`Deleted ${selectedIds.length} gallery photographs.`);
+      setSelectedIds([]);
+      setBulkDeleteOpen(false);
+    } finally {
+      setMutating(false);
     }
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#395371] text-white">
-      <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 w-full">
-        {/* Header */}
-        <div className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/15 shadow-2xl flex items-center justify-between">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#4F9CF9] text-[#0F172A] flex items-center justify-center font-bold shadow-lg">
-              <Camera className="w-6 h-6 text-[#0F172A]" />
+    <AdminLayout>
+      <div className="space-y-6">
+        <PageHeader
+          title="Gallery"
+          description="Upload, organize, inspect, and publish mountain & guesthouse photography."
+          actions={
+            <div className="inline-flex items-center p-1 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-subtle)]">
+              <button
+                type="button"
+                onClick={() => setView("grid")}
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] text-[13px] font-medium cursor-pointer ${
+                  view === "grid"
+                    ? "bg-[var(--adm-card)] text-[var(--adm-text)] shadow-sm"
+                    : "text-[var(--adm-muted)]"
+                }`}
+              >
+                <LayoutGrid className="w-3.5 h-3.5" />
+                <span>Grid</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => setView("list")}
+                className={`inline-flex items-center gap-1.5 h-8 px-3 rounded-[7px] text-[13px] font-medium cursor-pointer ${
+                  view === "list"
+                    ? "bg-[var(--adm-card)] text-[var(--adm-text)] shadow-sm"
+                    : "text-[var(--adm-muted)]"
+                }`}
+              >
+                <List className="w-3.5 h-3.5" />
+                <span>List</span>
+              </button>
             </div>
+          }
+        />
+
+        {/* Drag & Drop Multi-Image Uploader Card */}
+        <section className="rounded-[12px] border border-[var(--adm-border)] bg-[var(--adm-card)] p-5 sm:p-6 space-y-5">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
             <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-                Media & Photo Gallery Manager
-              </h1>
-              <span className="text-xs font-mono text-[#4F9CF9]">
-                PUBLISH HIGH-RESOLUTION PHOTOGRAPHY & SUMMIT MEDIA
-              </span>
+              <h2 className="text-[16px] font-semibold text-[var(--adm-text)]">
+                Upload Media
+              </h2>
+              <p className="text-[13px] text-[var(--adm-muted)]">
+                Drop multiple images at once or paste an external image URL
+              </p>
+            </div>
+
+            <div className="flex items-center gap-2">
+              <label
+                htmlFor="gal-upload-cat"
+                className="text-[12.5px] font-medium text-[var(--adm-muted)]"
+              >
+                Target category:
+              </label>
+              <select
+                id="gal-upload-cat"
+                value={uploadCategory}
+                onChange={(e) => setUploadCategory(e.target.value)}
+                className="h-9 px-3 rounded-[8px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13px] text-[var(--adm-text)]"
+              >
+                {GALLERY_CATEGORY_OPTIONS.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
-          <span className="px-4 py-2 rounded-full bg-[#16A34A]/20 text-[#16A34A] text-xs font-mono font-bold border border-[#16A34A]/30">
-            {gallery.length} Published Photos
-          </span>
+
+          <label
+            onDragOver={(e) => {
+              e.preventDefault();
+              setDragOver(true);
+            }}
+            onDragLeave={() => setDragOver(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setDragOver(false);
+              if (e.dataTransfer.files?.length) {
+                handleMultiFileUpload(e.dataTransfer.files);
+              }
+            }}
+            className={`flex flex-col items-center justify-center gap-2.5 rounded-[10px] border border-dashed py-7 px-4 text-center transition-colors cursor-pointer ${
+              dragOver
+                ? "border-[var(--adm-accent)] bg-[var(--adm-accent)]/6"
+                : "border-[var(--adm-border)] bg-[var(--adm-subtle)]/40 hover:bg-[var(--adm-subtle)]"
+            }`}
+          >
+            {uploadProgress ? (
+              <div className="flex items-center gap-2.5 text-[14px] font-medium text-[var(--adm-text)]">
+                <Loader2 className="w-4 h-4 animate-spin text-[var(--adm-accent)]" />
+                <span>
+                  Uploading {uploadProgress.done} of {uploadProgress.total}{" "}
+                  images...
+                </span>
+              </div>
+            ) : (
+              <>
+                <div className="w-10 h-10 rounded-[10px] bg-[var(--adm-card)] border border-[var(--adm-border)] flex items-center justify-center text-[var(--adm-muted)]">
+                  <Upload className="w-4 h-4" />
+                </div>
+                <div>
+                  <p className="text-[14px] font-medium text-[var(--adm-text)]">
+                    Drop photographs here or click to select files
+                  </p>
+                  <p className="text-[12.5px] text-[var(--adm-muted)]">
+                    Supports multi-image selection · Stored via /api/upload
+                  </p>
+                </div>
+              </>
+            )}
+            <input
+              type="file"
+              accept="image/*"
+              multiple
+              disabled={Boolean(uploadProgress)}
+              className="hidden"
+              onChange={(e) => {
+                if (e.target.files?.length) {
+                  handleMultiFileUpload(e.target.files);
+                }
+              }}
+            />
+          </label>
+
+          {/* Optional Direct URL Publish */}
+          <form
+            onSubmit={handleUrlPublish}
+            className="grid grid-cols-1 sm:grid-cols-12 gap-3 pt-2 border-t border-[var(--adm-border)]"
+          >
+            <input
+              type="text"
+              value={customTitle}
+              onChange={(e) => setCustomTitle(e.target.value)}
+              placeholder="Caption / photo title"
+              className="sm:col-span-4 h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13.5px] text-[var(--adm-text)]"
+            />
+            <input
+              type="text"
+              value={customUrl}
+              onChange={(e) => setCustomUrl(e.target.value)}
+              placeholder="Or paste image URL (/images/... or https://...)"
+              className="sm:col-span-6 h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13.5px] text-[var(--adm-text)]"
+            />
+            <button
+              type="submit"
+              disabled={mutating}
+              className="sm:col-span-2 h-10 px-4 rounded-[9px] bg-[var(--adm-primary)] hover:bg-[var(--adm-primary-hover)] text-[var(--adm-primary-fg)] text-[13.5px] font-medium inline-flex items-center justify-center gap-1.5 cursor-pointer"
+            >
+              <ImagePlus className="w-4 h-4" />
+              <span>Publish URL</span>
+            </button>
+          </form>
+        </section>
+
+        {/* Filter & Bulk Selection Bar */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5 flex-1">
+            <SearchInput
+              value={searchQuery}
+              onChange={setSearchQuery}
+              placeholder="Search titles, categories, filenames..."
+              className="w-full sm:w-[270px]"
+            />
+
+            <select
+              aria-label="Filter gallery category"
+              value={categoryFilter}
+              onChange={(e) => setCategoryFilter(e.target.value)}
+              className="h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13.5px] text-[var(--adm-text)]"
+            >
+              <option value="all">All categories ({gallery.length})</option>
+              {availableCategories.map((c) => (
+                <option key={c} value={c}>
+                  {c}
+                </option>
+              ))}
+            </select>
+
+            <select
+              aria-label="Sort gallery items"
+              value={sortOrder}
+              onChange={(e) =>
+                setSortOrder(
+                  e.target.value as "newest" | "oldest" | "title"
+                )
+              }
+              className="h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13.5px] text-[var(--adm-text)]"
+            >
+              <option value="newest">Sort: Newest first</option>
+              <option value="oldest">Sort: Oldest first</option>
+              <option value="title">Sort: Title A–Z</option>
+            </select>
+          </div>
+
+          {selectedIds.length > 0 && (
+            <div className="flex items-center gap-2">
+              <span className="text-[13px] font-medium text-[var(--adm-text)]">
+                {selectedIds.length} selected
+              </span>
+              <button
+                type="button"
+                onClick={() => setSelectedIds([])}
+                className="h-9 px-3 rounded-[8px] border border-[var(--adm-border)] text-[12.5px] font-medium cursor-pointer"
+              >
+                Clear
+              </button>
+              <button
+                type="button"
+                onClick={() => setBulkDeleteOpen(true)}
+                className="inline-flex items-center gap-1.5 h-9 px-3.5 rounded-[8px] bg-[var(--adm-danger)] text-white text-[12.5px] font-medium cursor-pointer"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                Delete Selected
+              </button>
+            </div>
+          )}
         </div>
 
-        {/* Add Photo Form */}
-        <form onSubmit={handleCreateGallery} className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/15 shadow-2xl space-y-5">
-          <h2 className="text-base font-bold text-[#4F9CF9] uppercase tracking-wider flex items-center gap-2">
-            <Plus className="w-5 h-5" />
-            <span>Publish New Photo to Gallery</span>
-          </h2>
+        {/* Media Grid / List */}
+        {filteredItems.length === 0 ? (
+          <EmptyState
+            title="No matching media assets"
+            description="Upload photographs above or clear your current category/search filter."
+          />
+        ) : view === "list" ? (
+          <div className="rounded-[12px] border border-[var(--adm-border)] bg-[var(--adm-card)] divide-y divide-[var(--adm-border)] overflow-hidden">
+            {filteredItems.map((item) => {
+              const checked = selectedIds.includes(item.id);
+              const refs = isUrlReferencedInRooms(item.imageUrl);
+              return (
+                <div
+                  key={item.id}
+                  className="p-4 flex items-center justify-between gap-4 hover:bg-[var(--adm-active-nav)]/40 transition-colors"
+                >
+                  <div className="flex items-center gap-3.5 min-w-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleSelect(item.id)}
+                      aria-label={`Select ${item.title}`}
+                      aria-pressed={checked}
+                      className={`w-5 h-5 rounded border flex items-center justify-center shrink-0 cursor-pointer ${
+                        checked
+                          ? "bg-[var(--adm-primary)] border-[var(--adm-primary)] text-[var(--adm-primary-fg)]"
+                          : "border-[var(--adm-border)] bg-[var(--adm-card)]"
+                      }`}
+                    >
+                      {checked && <Check className="w-3.5 h-3.5" />}
+                    </button>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div>
-              <label className="text-xs font-bold text-slate-300 block mb-1">Title / Caption</label>
-              <input
-                type="text"
-                required
-                value={newGalTitle}
-                onChange={(e) => setNewGalTitle(e.target.value)}
-                placeholder="e.g. Sunrise over Machapuchare Peak"
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-              />
-            </div>
-            <div>
-              <CustomSelect
-                label="Category"
-                value={newGalCategory}
-                onChange={(v) => setNewGalCategory(v as any)}
-                options={[
-                  { value: "Sanctuary", label: "Sanctuary" },
-                  { value: "Suites", label: "Suites" },
-                  { value: "Dining", label: "Dining" },
-                  { value: "Peaks", label: "Peaks" },
-                ]}
-              />
-            </div>
-          </div>
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      onClick={() => setInspectorItem(item)}
+                      className="w-16 h-11 rounded-[7px] object-cover border border-[var(--adm-border)] shrink-0 cursor-pointer"
+                    />
 
-          <div>
-            <label className="text-xs font-bold text-slate-300 block mb-1">Photo Image (URL or Local Upload)</label>
-            <div className="space-y-2">
-              <input
-                type="text"
-                required
-                value={newGalUrl}
-                onChange={(e) => setNewGalUrl(e.target.value)}
-                placeholder="https://... or /uploads/..."
-                className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-              />
-              <label className="w-full px-4 py-2.5 rounded-xl bg-[#4F9CF9]/20 hover:bg-[#4F9CF9]/30 text-[#4F9CF9] border border-[#4F9CF9]/40 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all">
-                {uploadingGalImage ? (
-                  <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Uploading image to server...</span>
-                ) : (
-                  <span className="flex items-center gap-2"><Folder className="w-4 h-4 text-[#4F9CF9]" /> Choose & Upload Local Image File</span>
-                )}
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="hidden"
-                  onChange={(e) => e.target.files?.[0] && handleFileUpload(e.target.files[0])}
-                />
-              </label>
-            </div>
-          </div>
-
-          <button
-            type="submit"
-            className="w-full sm:w-auto px-6 py-3 rounded-xl bg-[#16A34A] hover:bg-[#138a3e] text-white font-bold text-xs shadow-lg transition-all"
-          >
-            Publish Media Item
-          </button>
-        </form>
-
-        {/* Existing Gallery Grid */}
-        <div className="space-y-4">
-          <h2 className="text-sm font-bold text-white uppercase tracking-wider">
-            Published Gallery Items ({gallery.length})
-          </h2>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            {gallery.map((g) => (
-              <div key={g.id} className="bg-white/5 rounded-3xl overflow-hidden border border-white/15 group relative space-y-3 p-4">
-                <img src={g.imageUrl} alt={g.title} className="w-full h-44 object-cover rounded-2xl border border-white/10" />
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-white">{g.title}</h3>
-                    <span className="text-xs text-[#4F9CF9] font-mono">{g.category}</span>
+                    <div className="min-w-0">
+                      <p className="font-medium text-[14px] text-[var(--adm-text)] truncate">
+                        {item.title}
+                      </p>
+                      <p className="text-[12px] text-[var(--adm-muted)] truncate">
+                        {item.category}
+                        {refs.length > 0 && ` · Used in ${refs.join(", ")}`}
+                      </p>
+                    </div>
                   </div>
-                  <button
-                    onClick={() => handleDeleteGallery(g.id, g.title)}
-                    className="p-2 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-300 border border-red-500/30 transition-all cursor-pointer"
+
+                  <div className="flex items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => setInspectorItem(item)}
+                      className="h-8 px-3 rounded-[7px] border border-[var(--adm-border)] text-[12.5px] font-medium cursor-pointer"
+                    >
+                      Inspect
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(item)}
+                      aria-label={`Delete ${item.title}`}
+                      className="w-8 h-8 rounded-[7px] border border-[var(--adm-border)] hover:bg-[var(--adm-danger-bg)] text-[var(--adm-danger)] flex items-center justify-center cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-5">
+            {filteredItems.map((item) => {
+              const checked = selectedIds.includes(item.id);
+              const refs = isUrlReferencedInRooms(item.imageUrl);
+              return (
+                <article
+                  key={item.id}
+                  className={`rounded-[12px] border bg-[var(--adm-card)] overflow-hidden transition-all ${
+                    checked
+                      ? "border-[var(--adm-accent)] ring-2 ring-[var(--adm-accent)]/20"
+                      : "border-[var(--adm-border)] hover:shadow-[0_6px_18px_rgba(17,24,39,0.06)]"
+                  }`}
+                >
+                  <div className="relative aspect-[16/11] bg-[var(--adm-subtle)] group">
+                    <img
+                      src={item.imageUrl}
+                      alt={item.title}
+                      onClick={() => setInspectorItem(item)}
+                      className="w-full h-full object-cover cursor-pointer"
+                    />
+
+                    <button
+                      type="button"
+                      onClick={() => toggleSelect(item.id)}
+                      aria-label={`Select ${item.title}`}
+                      aria-pressed={checked}
+                      className={`absolute top-2.5 left-2.5 w-6 h-6 rounded-[6px] border flex items-center justify-center shadow-sm transition-opacity cursor-pointer ${
+                        checked
+                          ? "bg-[var(--adm-accent)] border-[var(--adm-accent)] text-white opacity-100"
+                          : "bg-white/90 border-gray-300 text-transparent md:opacity-0 md:group-hover:opacity-100"
+                      }`}
+                    >
+                      <Check className="w-3.5 h-3.5" />
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setDeleteTarget(item)}
+                      aria-label={`Delete ${item.title}`}
+                      className="absolute top-2.5 right-2.5 w-8 h-8 rounded-[8px] bg-white/92 hover:bg-white text-[#DC2626] flex items-center justify-center shadow-sm md:opacity-0 md:group-hover:opacity-100 transition-opacity cursor-pointer"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+
+                  <div
+                    onClick={() => setInspectorItem(item)}
+                    className="p-3.5 space-y-1 cursor-pointer"
                   >
-                    <Trash2 className="w-4 h-4" />
-                  </button>
+                    <p className="text-[13.5px] font-medium text-[var(--adm-text)] truncate">
+                      {item.title}
+                    </p>
+                    <div className="flex items-center justify-between gap-2 text-[12px] text-[var(--adm-muted)]">
+                      <span>{item.category}</span>
+                      {refs.length > 0 && (
+                        <span className="text-[var(--adm-warning)] font-medium">
+                          Referenced
+                        </span>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+      </div>
+
+      {/* Image Details Slide-Over Drawer */}
+      <AnimatePresence>
+        {inspectorItem && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            onClick={() => setInspectorItem(null)}
+            className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex justify-end"
+          >
+            <motion.div
+              initial={shouldReduceMotion ? { x: 0 } : { x: "100%" }}
+              animate={{ x: 0 }}
+              exit={shouldReduceMotion ? { x: "100%" } : { x: "100%" }}
+              transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }}
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-[440px] h-full bg-[var(--adm-card)] border-l border-[var(--adm-border)] shadow-2xl flex flex-col justify-between"
+            >
+              <div className="px-6 py-4 border-b border-[var(--adm-border)] flex items-center justify-between">
+                <h2 className="text-[16px] font-semibold text-[var(--adm-text)]">
+                  Asset Details
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => setInspectorItem(null)}
+                  className="w-8 h-8 rounded-[8px] border border-[var(--adm-border)] flex items-center justify-center text-[var(--adm-muted)] cursor-pointer"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              <div className="flex-1 overflow-y-auto p-6 space-y-5">
+                <div className="aspect-[16/11] rounded-[12px] overflow-hidden border border-[var(--adm-border)] bg-[var(--adm-subtle)]">
+                  <img
+                    src={inspectorItem.imageUrl}
+                    alt={inspectorItem.title}
+                    className="w-full h-full object-cover"
+                  />
+                </div>
+
+                <div className="space-y-3 text-[13.5px]">
+                  <div>
+                    <p className="text-[12px] text-[var(--adm-muted)]">
+                      Caption / Title
+                    </p>
+                    <p className="font-medium text-[var(--adm-text)] mt-0.5">
+                      {inspectorItem.title}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[12px] text-[var(--adm-muted)]">
+                      Category
+                    </p>
+                    <p className="font-medium text-[var(--adm-text)] mt-0.5">
+                      {inspectorItem.category}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-[12px] text-[var(--adm-muted)]">
+                      File Path / URL
+                    </p>
+                    <p className="admin-mono text-[12px] break-all text-[var(--adm-text-sec)] mt-0.5">
+                      {inspectorItem.imageUrl}
+                    </p>
+                  </div>
+
+                  {isUrlReferencedInRooms(inspectorItem.imageUrl).length >
+                    0 && (
+                    <div className="p-3.5 rounded-[10px] bg-[var(--adm-warning-bg)] text-[var(--adm-warning)] text-[12.5px] flex items-start gap-2">
+                      <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" />
+                      <span>
+                        This image URL is also referenced by room(s):{" "}
+                        {isUrlReferencedInRooms(inspectorItem.imageUrl).join(
+                          ", "
+                        )}
+                        .
+                      </span>
+                    </div>
+                  )}
                 </div>
               </div>
-            ))}
-          </div>
-        </div>
-      </main>
-    </div>
+
+              <div className="px-6 py-4 border-t border-[var(--adm-border)] flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setDeleteTarget(inspectorItem)}
+                  className="inline-flex items-center gap-1.5 h-10 px-4 rounded-[9px] bg-[var(--adm-danger)] text-white text-[13.5px] font-medium cursor-pointer"
+                >
+                  <Trash2 className="w-4 h-4" />
+                  Delete Asset
+                </button>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      <ConfirmDialog
+        open={Boolean(deleteTarget)}
+        title="Delete gallery photograph"
+        description={
+          deleteTarget
+            ? `Permanently delete "${deleteTarget.title}" from the media library?${
+                isUrlReferencedInRooms(deleteTarget.imageUrl).length > 0
+                  ? ` Note: This URL is referenced by ${isUrlReferencedInRooms(
+                      deleteTarget.imageUrl
+                    ).join(", ")}.`
+                  : ""
+              }`
+            : ""
+        }
+        confirmText="Delete Photo"
+        variant="danger"
+        loading={mutating}
+        onConfirm={handleDeleteOne}
+        onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={bulkDeleteOpen}
+        title={`Delete ${selectedIds.length} photographs?`}
+        description="Selected items will be permanently removed from the gallery database."
+        confirmText="Delete All Selected"
+        variant="danger"
+        loading={mutating}
+        onConfirm={handleBulkDelete}
+        onCancel={() => setBulkDeleteOpen(false)}
+      />
+    </AdminLayout>
   );
 }

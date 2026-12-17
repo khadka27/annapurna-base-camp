@@ -1,223 +1,269 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary: #395371;
-  --color-secondary: #4F9CF9;
-  --color-accent: #16A34A;
-  --color-cta: #F97316;
-  --color-background-snow: #395371;
-  --color-text-slate: #F8FAFC;
-  --color-muted: #94A3B8;
+  --color-background: #FFFFFF;
+  --color-foreground: #0F141C;
+  --color-navy: #1B2236;
+  --color-muted: #8B919B;
+  --color-soft: #F2F3F5;
+  --color-border: #E7E8EB;
+  --color-card: #F3F4F6;
+  --color-dark: #0E1422;
+  --color-dark-secondary: #272E3B;
+  --color-blue: #2F6BFF;
+  --color-footer-accent: #B9C8FF;
+
+  --font-sans: var(--font-inter-tight), system-ui, -apple-system, sans-serif;
+  --font-body: var(--font-inter-tight), system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-inter-tight), system-ui, -apple-system, sans-serif;
+  --font-mono: var(--font-inter-tight), system-ui, -apple-system, sans-serif;
+  --font-italic-accent: var(--font-playfair-italic), Georgia, Cambria, serif;
 }
 
 :root {
-  --primary: #395371;
-  --secondary: #4F9CF9;
-  --accent: #16A34A;
-  --cta: #F97316;
-  --background: #395371;
-  --surface: rgba(255, 255, 255, 0.12);
-  --card: rgba(255, 255, 255, 0.18);
-  --border-glass: rgba(255, 255, 255, 0.22);
-  --text-slate: #F8FAFC;
-  --muted: #94A3B8;
+  --background: #FFFFFF;
+  --foreground: #0F141C;
+  --navy: #1B2236;
+  --muted: #8B919B;
+  --soft: #F2F3F5;
+  --border: #E7E8EB;
+  --card: #F3F4F6;
+  --dark: #0E1422;
+  --dark-secondary: #272E3B;
+  --blue: #2F6BFF;
 }
 
 html {
   scroll-behavior: smooth;
-  overflow-x: hidden;
-  max-width: 100vw;
+  max-width: 100%;
 }
 
 body {
-  background-color: #395371;
-  color: #F8FAFC;
-  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  background-color: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-inter-tight), system-ui, -apple-system, sans-serif;
+  font-size: 16px;
+  font-weight: 400;
+  line-height: 1.6;
+  letter-spacing: -0.01em;
   overflow-x: clip;
-  max-width: 100vw;
+  max-width: 100%;
   position: relative;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
 }
 
-@supports not (overflow-x: clip) {
-  body {
-    overflow-x: hidden;
-  }
+/* Reference Typography Scale */
+.text-hero-ref {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-size: clamp(38px, 4.75vw, 70px);
+  font-weight: 500;
+  line-height: 1.07;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 
-/* Glassmorphism Design System Utilities */
-.glass-card {
-  background: rgba(57, 83, 113, 0.7);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.15);
+.font-italic-accent {
+  font-family: var(--font-playfair-italic), Georgia, serif;
+  font-style: italic;
+  font-weight: 600;
+  letter-spacing: -0.03em;
 }
 
-.glass-card-dark {
-  background: rgba(57, 83, 113, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  box-shadow: 0 12px 40px 0 rgba(0, 0, 0, 0.25);
+.text-section-ref {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-size: clamp(40px, 6vw, 88px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.05em;
+  text-wrap: balance;
 }
 
-.glass-surface {
-  background: rgba(255, 255, 255, 0.85);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.4);
+.text-page-heading {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-size: clamp(36px, 5vw, 64px);
+  font-weight: 500;
+  line-height: 1.08;
+  letter-spacing: -0.045em;
+  text-wrap: balance;
 }
 
-.glass-nav {
-  background: rgba(15, 23, 42, 0.88);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+.text-section-heading {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-size: clamp(32px, 4vw, 56px);
+  font-weight: 500;
+  line-height: 1.1;
+  letter-spacing: -0.04em;
+  text-wrap: balance;
 }
 
-/* Smooth Scroll Reveal Animations */
+.text-sub-heading {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-size: clamp(24px, 2.5vw, 36px);
+  font-weight: 500;
+  line-height: 1.2;
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+
+.text-card-title {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-size: clamp(20px, 1.8vw, 28px);
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -0.025em;
+}
+
+.text-editorial-label {
+  font-family: var(--font-inter-tight), system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+}
+
+/* Smooth Scroll Reveal Animations (legacy fallback for inner pages) */
 .reveal-hidden {
   opacity: 0;
-  transition: opacity 0.8s cubic-bezier(0.16, 1, 0.3, 1), transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.7s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.7s cubic-bezier(0.22, 1, 0.36, 1);
   will-change: opacity, transform;
 }
-
-.reveal-fade-up {
-  transform: translateY(40px);
-}
-
-.reveal-fade-left {
-  transform: translateX(-40px);
-}
-
-.reveal-fade-right {
-  transform: translateX(40px);
-}
-
-@media (max-width: 640px) {
-  .reveal-fade-left,
-  .reveal-fade-right {
-    transform: translateY(24px);
-  }
-}
-
-.reveal-zoom-in {
-  transform: scale(0.92);
-}
-
+.reveal-fade-up { transform: translateY(18px); }
+.reveal-fade-left { transform: translateX(-18px); }
+.reveal-fade-right { transform: translateX(18px); }
+.reveal-zoom-in { transform: scale(0.97); }
 .reveal-visible {
   opacity: 1 !important;
   transform: translate(0, 0) scale(1) !important;
 }
 
-/* Subtle Floating Animation */
-@keyframes float {
-  0%, 100% {
-    transform: translateY(0px);
+@media (prefers-reduced-motion: reduce) {
+  .reveal-hidden {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
   }
+}
+
+/* Subtle scrollbar */
+::-webkit-scrollbar { width: 7px; height: 7px; }
+::-webkit-scrollbar-track { background: #F2F3F5; }
+::-webkit-scrollbar-thumb { background: #C8CCD4; border-radius: 4px; }
+::-webkit-scrollbar-thumb:hover { background: #8B919B; }
+
+/* Pro Sign-In Portal Animations */
+@keyframes floo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes floo-orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes floo-wave {
+  0% {
+    transform: scale(1);
+    opacity: 0;
+  }
+  10% {
+    opacity: 0.9;
+  }
+  100% {
+    transform: scale(3.3);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-in-a {
+  from {
+    transform: rotate(-140deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-in-b {
+  from {
+    transform: rotate(140deg) scale(0.6);
+    opacity: 0;
+  }
+}
+
+@keyframes floo-blink {
   50% {
-    transform: translateY(-8px);
-  }
-}
-
-.animate-float {
-  animation: float 6s ease-in-out infinite;
-}
-
-/* Custom Scrollbar */
-::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  background: rgba(100, 116, 139, 0.3);
-  border-radius: 9999px;
-}
-
-::-webkit-scrollbar-thumb:hover {
-  background: rgba(79, 156, 249, 0.6);
-}
-
-/* Hide Scrollbar Utility Class */
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-  width: 0;
-  height: 0;
-}
-
-.no-scrollbar {
-  -ms-overflow-style: none; /* IE and Edge */
-  scrollbar-width: none; /* Firefox */
-}
-
-/* Enhanced Custom Dropdown UI Styling */
-select {
-  appearance: none;
-  -webkit-appearance: none;
-  -moz-appearance: none;
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 24 24' stroke='%234F9CF9'%3E%3Cpath stroke-linecap='round' stroke-linejoin='round' stroke-width='2.5' d='M19 9l-7 7-7-7'%3E%3C/path%3E%3C/svg%3E");
-  background-repeat: no-repeat;
-  background-position: right 0.75rem center;
-  background-size: 1rem;
-  padding-right: 2.25rem !important;
-  cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-select:focus {
-  outline: none;
-  border-color: #4F9CF9 !important;
-  box-shadow: 0 0 0 3px rgba(79, 156, 249, 0.3) !important;
-}
-
-select option {
-  background-color: #0F172A !important;
-  color: #F8FAFC !important;
-  padding: 10px 14px;
-  font-weight: 600;
-}
-
-select option:hover,
-select option:focus,
-select option:active,
-select option:checked {
-  background-color: #1E293B !important;
-  color: #4F9CF9 !important;
-}
-
-/* Custom Toast & Modal Animations */
-@keyframes toastSlideIn {
-  0% {
     opacity: 0;
-    transform: translateY(-20px) scale(0.95);
-  }
-  100% {
-    opacity: 1;
-    transform: translateY(0) scale(1);
   }
 }
 
-@keyframes modalScaleIn {
-  0% {
-    opacity: 0;
-    transform: scale(0.92) translateY(12px);
+@keyframes floo-sweep {
+  0%, 60% {
+    left: -50%;
   }
   100% {
-    opacity: 1;
-    transform: scale(1) translateY(0);
+    left: 130%;
   }
 }
 
-@keyframes shrinkWidth {
-  0% {
-    width: 100%;
-  }
-  100% {
-    width: 0%;
-  }
+/* Dedicated Admin Design System Tokens (isolated from public wrapper) */
+:root,
+[data-admin-theme="light"] {
+  --adm-bg: #F8F9FB;
+  --adm-sidebar: #FFFFFF;
+  --adm-header: #FFFFFF;
+  --adm-card: #FFFFFF;
+  --adm-subtle: #F3F4F6;
+  --adm-text: #111827;
+  --adm-text-sec: #4B5563;
+  --adm-muted: #6B7280;
+  --adm-border: #E5E7EB;
+  --adm-primary: #18181B;
+  --adm-primary-hover: #27272A;
+  --adm-primary-fg: #FFFFFF;
+  --adm-accent: #2563EB;
+  --adm-active-nav: #F1F5F9;
+  --adm-success: #15803D;
+  --adm-success-bg: #DCFCE7;
+  --adm-warning: #B45309;
+  --adm-warning-bg: #FEF3C7;
+  --adm-danger: #DC2626;
+  --adm-danger-bg: #FEE2E2;
+}
+
+[data-admin-theme="dark"] {
+  --adm-bg: #09090B;
+  --adm-sidebar: #111113;
+  --adm-header: #111113;
+  --adm-card: #18181B;
+  --adm-subtle: #202024;
+  --adm-text: #FAFAFA;
+  --adm-text-sec: #D4D4D8;
+  --adm-muted: #A1A1AA;
+  --adm-border: #27272A;
+  --adm-primary: #FAFAFA;
+  --adm-primary-hover: #E4E4E7;
+  --adm-primary-fg: #09090B;
+  --adm-accent: #60A5FA;
+  --adm-active-nav: #27272A;
+  --adm-success: #22C55E;
+  --adm-success-bg: rgba(34, 197, 94, 0.14);
+  --adm-warning: #F59E0B;
+  --adm-warning-bg: rgba(245, 158, 11, 0.14);
+  --adm-danger: #EF4444;
+  --adm-danger-bg: rgba(239, 68, 68, 0.14);
+}
+
+.admin-shell {
+  font-family: var(--font-geist-sans), system-ui, -apple-system, sans-serif;
+  background-color: var(--adm-bg);
+  color: var(--adm-text);
+  letter-spacing: -0.01em;
+}
+
+.admin-mono {
+  font-family: var(--font-geist-mono), ui-monospace, SFMono-Regular, monospace;
 }

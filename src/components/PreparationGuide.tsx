@@ -1,7 +1,20 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
+import { Container } from "@/components/layout/Container";
+import { SectionHeading } from "@/components/shared/SectionHeading";
 import { Check, Activity, Calendar } from "lucide-react";
+
+const PACKING_STORAGE_KEY = "abc_packing_checklist_v1";
+
+const DEFAULT_CHECKED_ITEMS: Record<string, boolean> = {
+  boots: true,
+  "down-jacket": true,
+  poles: true,
+  "sleeping-bag": true,
+  diamox: true,
+  permits: true,
+};
 
 interface PackingItem {
   id: string;
@@ -11,40 +24,131 @@ interface PackingItem {
 }
 
 const PACKING_ITEMS: PackingItem[] = [
-  { id: "boots", category: "footwear", name: "Sturdy Waterproof Trekking Boots (Broken in)", essential: true },
-  { id: "socks", category: "footwear", name: "4x Thermal Merino Wool Trekking Socks", essential: true },
-  { id: "sandals", category: "footwear", name: "Lightweight Lodge Slippers / Camp Sandals", essential: false },
-  { id: "down-jacket", category: "clothing", name: "Heavy Down Jacket (-10°C / 14°F rated)", essential: true },
-  { id: "hard-shell", category: "clothing", name: "Windproof & Rainproof Hard Shell Jacket", essential: true },
-  { id: "thermal-layers", category: "clothing", name: "2x Thermal Base Layers (Top & Bottom)", essential: true },
-  { id: "trek-pants", category: "clothing", name: "2x Quick-dry Convertible Trekking Pants", essential: true },
-  { id: "poles", category: "gear", name: "Adjustable Lightweight Trekking Poles", essential: true },
-  { id: "sleeping-bag", category: "gear", name: "Four-Season Sleeping Bag (-10°C rated)", essential: true },
-  { id: "headlamp", category: "gear", name: "LED Headlamp with extra batteries (For Poon Hill)", essential: true },
-  { id: "water-bottle", category: "gear", name: "Reusable Water Bottle + Purification Tablets", essential: true },
-  { id: "sun-protection", category: "gear", name: "UV Polarized Sunglasses + SPF 50+ Sunscreen", essential: true },
-  { id: "diamox", category: "medical", name: "Acetazolamide (Diamox) for AMS Prevention", essential: true },
-  { id: "first-aid", category: "medical", name: "Blister Plasters, Paracetamol & Antiseptic Wipes", essential: true },
-  { id: "permits", category: "medical", name: "ACAP Permit & TIMS Card + Passport Copies", essential: true },
+  {
+    id: "boots",
+    category: "footwear",
+    name: "Sturdy Waterproof Trekking Boots (Broken in)",
+    essential: true,
+  },
+  {
+    id: "socks",
+    category: "footwear",
+    name: "4x Thermal Merino Wool Trekking Socks",
+    essential: true,
+  },
+  {
+    id: "sandals",
+    category: "footwear",
+    name: "Lightweight Lodge Slippers / Camp Sandals",
+    essential: false,
+  },
+  {
+    id: "down-jacket",
+    category: "clothing",
+    name: "Heavy Down Jacket (-10°C / 14°F rated)",
+    essential: true,
+  },
+  {
+    id: "hard-shell",
+    category: "clothing",
+    name: "Windproof & Rainproof Hard Shell Jacket",
+    essential: true,
+  },
+  {
+    id: "thermal-layers",
+    category: "clothing",
+    name: "2x Thermal Base Layers (Top & Bottom)",
+    essential: true,
+  },
+  {
+    id: "trek-pants",
+    category: "clothing",
+    name: "2x Quick-dry Convertible Trekking Pants",
+    essential: true,
+  },
+  {
+    id: "poles",
+    category: "gear",
+    name: "Adjustable Lightweight Trekking Poles",
+    essential: true,
+  },
+  {
+    id: "sleeping-bag",
+    category: "gear",
+    name: "Four-Season Sleeping Bag (-10°C rated)",
+    essential: true,
+  },
+  {
+    id: "headlamp",
+    category: "gear",
+    name: "LED Headlamp with extra batteries",
+    essential: true,
+  },
+  {
+    id: "water-bottle",
+    category: "gear",
+    name: "Reusable Water Bottle + Purification Tablets",
+    essential: true,
+  },
+  {
+    id: "sun-protection",
+    category: "gear",
+    name: "UV Polarized Sunglasses + SPF 50+ Sunscreen",
+    essential: true,
+  },
+  {
+    id: "diamox",
+    category: "medical",
+    name: "Acetazolamide (Diamox) for AMS Prevention",
+    essential: true,
+  },
+  {
+    id: "first-aid",
+    category: "medical",
+    name: "Blister Plasters, Paracetamol & Antiseptic Wipes",
+    essential: true,
+  },
+  {
+    id: "permits",
+    category: "medical",
+    name: "ACAP Permit & TIMS Card + Passport Copies",
+    essential: true,
+  },
 ];
 
 export function PreparationGuide() {
-  const [checkedItems, setCheckedItems] = useState<Record<string, boolean>>({
-    boots: true,
-    "down-jacket": true,
-    poles: true,
-    "sleeping-bag": true,
-    diamox: true,
-    permits: true,
-  });
+  const [checkedItems, setCheckedItems] =
+    useState<Record<string, boolean>>(DEFAULT_CHECKED_ITEMS);
 
   const [activeCategory, setActiveCategory] = useState<string>("all");
 
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(PACKING_STORAGE_KEY);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        if (parsed && typeof parsed === "object") {
+          setCheckedItems(parsed as Record<string, boolean>);
+        }
+      }
+    } catch {
+      // Ignore storage failures
+    }
+  }, []);
+
   const toggleItem = (id: string) => {
-    setCheckedItems((prev) => ({
-      ...prev,
-      [id]: !prev[id],
-    }));
+    setCheckedItems((prev) => {
+      const next = {
+        ...prev,
+        [id]: !prev[id],
+      };
+      try {
+        window.localStorage.setItem(PACKING_STORAGE_KEY, JSON.stringify(next));
+      } catch {
+        // Ignore storage failures
+      }
+      return next;
+    });
   };
 
   const filteredItems =
@@ -53,164 +157,173 @@ export function PreparationGuide() {
       : PACKING_ITEMS.filter((item) => item.category === activeCategory);
 
   const completedCount = Object.values(checkedItems).filter(Boolean).length;
-  const progressPercent = Math.round((completedCount / PACKING_ITEMS.length) * 100);
+  const progressPercent = Math.round(
+    (completedCount / PACKING_ITEMS.length) * 100
+  );
 
   return (
-    <section id="preparation" className="py-14 sm:py-16 bg-[#395371] text-white">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto space-y-4 mb-10">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/10 text-[#16A34A] text-xs font-bold uppercase tracking-wider border border-white/15">
-            <span>Safety & Equipment Readiness</span>
-          </div>
-          <h2 className="text-3xl sm:text-4xl font-extrabold text-white tracking-tight">
-            Gear Checklist & Altitude Safety
-          </h2>
-          <p className="text-slate-300 text-base sm:text-lg">
-            Prepare for high-altitude conditions with our interactive packing checklist and medical AMS acclimatization protocols.
-          </p>
-        </div>
+    <section
+      id="preparation"
+      className="py-16 sm:py-24 lg:py-28 bg-[#F7F9FA] border-t border-[#E1E7EA]"
+    >
+      <Container className="space-y-12">
+        <SectionHeading
+          eyebrow="Preparation & Safety"
+          title="Packing Checklist & Altitude Guidance"
+          description="Prepare for high-altitude mountain conditions with an interactive gear checklist and acclimatization guidelines."
+        />
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          {/* Interactive Checklist Panel */}
-          <div className="lg:col-span-7 bg-white rounded-3xl p-6 sm:p-8 border border-slate-200 shadow-xl space-y-6">
-            <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 pb-6 border-b border-slate-100">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12">
+          {/* Interactive Checklist */}
+          <div className="lg:col-span-7 bg-white rounded-xl p-6 sm:p-8 border border-[#E1E7EA] space-y-6">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-5 border-b border-[#E1E7EA]">
               <div>
-                <h3 className="text-xl font-bold text-[#0F172A]">Essential Packing Checklist</h3>
-                <p className="text-xs text-[#64748B]">Click items to mark them packed for your trek</p>
+                <h3 className="text-card-title text-[#14242D]">
+                  Essential Packing Checklist
+                </h3>
+                <p className="text-xs text-[#697781] mt-1">
+                  Click items to mark them packed for your trek
+                </p>
               </div>
-
-              {/* Progress Bar Badge */}
-              <div className="w-full sm:w-auto bg-[#F8FAFC] p-3 rounded-2xl border border-slate-200 flex items-center gap-3">
-                <div className="w-12 h-12 rounded-xl bg-[#16A34A]/10 text-[#16A34A] flex items-center justify-center font-bold text-sm">
-                  {progressPercent}%
-                </div>
-                <div>
-                  <span className="block text-xs font-bold text-[#0F172A]">
-                    {completedCount} of {PACKING_ITEMS.length} Packed
-                  </span>
-                  <span className="text-[10px] text-[#64748B]">
-                    {progressPercent === 100 ? "Ready for Base Camp!" : "Check all items"}
-                  </span>
-                </div>
+              <div className="text-sm font-medium text-[#14242D]">
+                {completedCount} of {PACKING_ITEMS.length} packed ({progressPercent}
+                %)
               </div>
             </div>
 
-            {/* Category Filters */}
-            <div className="flex items-center gap-2 overflow-x-auto pb-2">
-              {["all", "footwear", "clothing", "gear", "medical"].map((cat) => (
-                <button
-                  key={cat}
-                  onClick={() => setActiveCategory(cat)}
-                  className={`px-3.5 py-1.5 rounded-xl text-xs font-bold capitalize transition-colors ${
-                    activeCategory === cat
-                      ? "bg-[#0F172A] text-white"
-                      : "bg-[#F8FAFC] text-[#64748B] hover:bg-slate-200"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
+            <div className="flex items-center gap-1 border-b border-[#E1E7EA] pb-1 overflow-x-auto">
+              {["all", "footwear", "clothing", "gear", "medical"].map((cat) => {
+                const isActive = activeCategory === cat;
+                return (
+                  <button
+                    key={cat}
+                    type="button"
+                    onClick={() => setActiveCategory(cat)}
+                    className={`relative px-3.5 py-2 text-xs font-medium capitalize transition-colors whitespace-nowrap cursor-pointer min-h-[40px] ${
+                      isActive
+                        ? "text-[#14242D]"
+                        : "text-[#697781] hover:text-[#14242D]"
+                    }`}
+                  >
+                    {cat}
+                    {isActive && (
+                      <span className="absolute left-3.5 right-3.5 -bottom-[5px] h-[2px] bg-[#112B3C]" />
+                    )}
+                  </button>
+                );
+              })}
             </div>
 
-            {/* Items List */}
-            <div className="space-y-2 max-h-[420px] overflow-y-auto pr-2">
+            <div className="space-y-2 max-h-[420px] overflow-y-auto pr-1">
               {filteredItems.map((item) => {
                 const isChecked = !!checkedItems[item.id];
                 return (
-                  <div
+                  <button
                     key={item.id}
+                    type="button"
                     onClick={() => toggleItem(item.id)}
-                    className={`flex items-center justify-between p-3.5 rounded-2xl border cursor-pointer transition-all ${
+                    className={`w-full flex items-center justify-between p-3.5 rounded-lg border text-left transition-colors cursor-pointer ${
                       isChecked
-                        ? "bg-[#16A34A]/5 border-[#16A34A]/30 text-[#0F172A]"
-                        : "bg-[#F8FAFC] border-slate-200 hover:border-slate-300 text-slate-700"
+                        ? "bg-[#F7F9FA] border-[#E1E7EA] text-[#697781]"
+                        : "bg-white border-[#E1E7EA] hover:border-[#112B3C]/40 text-[#14242D]"
                     }`}
                   >
                     <div className="flex items-center gap-3">
                       <div
-                        className={`w-5 h-5 rounded-md flex items-center justify-center text-xs font-bold transition-colors ${
-                          isChecked ? "bg-[#16A34A] text-white" : "border border-slate-400 bg-white"
+                        className={`w-5 h-5 rounded flex items-center justify-center shrink-0 transition-colors ${
+                          isChecked
+                            ? "bg-[#227255] text-white"
+                            : "border border-[#697781] bg-white"
                         }`}
                       >
-                        {isChecked && <Check className="w-3.5 h-3.5 stroke-[3]" />}
+                        {isChecked && <Check className="w-3.5 h-3.5" />}
                       </div>
-                      <span className={`text-sm font-medium ${isChecked ? "line-through text-slate-500" : ""}`}>
+                      <span
+                        className={`text-sm ${
+                          isChecked ? "line-through" : "font-medium"
+                        }`}
+                      >
                         {item.name}
                       </span>
                     </div>
-
                     {item.essential && (
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-[#F97316]/10 text-[#F97316]">
-                        ESSENTIAL
+                      <span className="text-[11px] font-medium text-[#C58A3C] shrink-0 ml-2">
+                        Essential
                       </span>
                     )}
-                  </div>
+                  </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Right Safety & Season Cards */}
+          {/* Right Safety & Seasons */}
           <div className="lg:col-span-5 space-y-6">
-            {/* AMS Safety Protocol Card */}
-            <div className="bg-[#0F172A] text-white p-6 sm:p-8 rounded-3xl border border-white/10 space-y-4 shadow-xl">
-              <div className="w-10 h-10 rounded-xl bg-[#F97316]/20 text-[#F97316] flex items-center justify-center text-xl font-bold">
-                <Activity className="w-5 h-5 text-[#F97316]" />
+            <div className="bg-[#112B3C] text-[#F5F7F8] p-7 sm:p-8 rounded-xl space-y-5">
+              <div className="flex items-center gap-2.5 text-[#F2B465]">
+                <Activity className="w-5 h-5" />
+                <span className="text-editorial-label">Altitude Safety</span>
               </div>
-              <h3 className="text-xl font-bold text-white">AMS Altitude Safety Guidelines</h3>
-              <p className="text-slate-300 text-sm leading-relaxed">
-                Acute Mountain Sickness (AMS) can affect anyone above 2,500m regardless of fitness level. Our guides monitor oxygen saturation levels daily.
+              <h3 className="text-2xl font-medium text-white">
+                AMS Acclimatization Guidelines
+              </h3>
+              <p className="text-sm text-[#B7C5CE] leading-[1.7]">
+                Acute Mountain Sickness (AMS) can affect anyone above 2,500m
+                regardless of fitness level. Follow steady pacing and listen to
+                your body.
               </p>
 
-              <div className="space-y-3 pt-2">
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-start gap-3 text-xs text-slate-200">
-                  <span className="text-[#16A34A] font-bold text-sm">1.</span>
-                  <div>
-                    <strong className="text-white block">Hydrate Constantly</strong>
-                    Drink at least 3-4 Liters of clean water per day to assist blood oxygenation.
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-start gap-3 text-xs text-slate-200">
-                  <span className="text-[#16A34A] font-bold text-sm">2.</span>
-                  <div>
-                    <strong className="text-white block">Walk Pace &apos;Bistarai&apos; (Slowly)</strong>
-                    Maintain a steady, slow rhythm without over-exertion on uphill climbs.
-                  </div>
-                </div>
-
-                <div className="p-3 rounded-xl bg-white/5 border border-white/10 flex items-start gap-3 text-xs text-slate-200">
-                  <span className="text-[#16A34A] font-bold text-sm">3.</span>
-                  <div>
-                    <strong className="text-white block">Immediate Communication</strong>
-                    Report headache, nausea, or dizziness immediately to your expedition leader.
-                  </div>
-                </div>
-              </div>
+              <ol className="space-y-4 pt-2 text-sm text-[#B7C5CE]">
+                <li className="border-t border-white/12 pt-3">
+                  <strong className="text-white block">
+                    1. Hydrate Consistently
+                  </strong>
+                  Drink 3–4 litres of clean water daily to support altitude
+                  acclimatization.
+                </li>
+                <li className="border-t border-white/12 pt-3">
+                  <strong className="text-white block">
+                    2. Walk at a Steady Pace (&ldquo;Bistarai&rdquo;)
+                  </strong>
+                  Keep an unhurried uphill rhythm without over-exertion.
+                </li>
+                <li className="border-t border-white/12 pt-3">
+                  <strong className="text-white block">
+                    3. Communicate Early Symptoms
+                  </strong>
+                  Report persistent headache, nausea, or dizziness immediately to
+                  your guide or lodge staff.
+                </li>
+              </ol>
             </div>
 
-            {/* Best Season Card */}
-            <div className="bg-white p-6 rounded-3xl border border-slate-200 shadow-md space-y-3">
-              <h4 className="text-sm font-bold text-[#0F172A] uppercase tracking-wider flex items-center gap-2">
-                <Calendar className="w-4 h-4 text-[#4F9CF9]" />
-                <span>Recommended Seasons</span>
-              </h4>
-
-              <div className="grid grid-cols-2 gap-3 text-xs">
-                <div className="p-3 rounded-xl bg-[#4F9CF9]/10 border border-[#4F9CF9]/20">
-                  <strong className="text-[#0F172A] block font-bold text-sm">Autumn (Oct - Nov)</strong>
-                  <span className="text-[#64748B]">Crystal clear skies & sharp mountain views</span>
+            <div className="bg-white p-6 sm:p-7 rounded-xl border border-[#E1E7EA] space-y-4">
+              <div className="flex items-center gap-2 text-[#14242D]">
+                <Calendar className="w-4 h-4 text-[#173B50]" />
+                <h4 className="text-sm font-semibold">Best Trekking Seasons</h4>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 text-sm">
+                <div className="p-3.5 rounded-lg bg-[#F7F9FA] border border-[#E1E7EA]">
+                  <strong className="text-[#14242D] block font-medium">
+                    Autumn (Oct – Nov)
+                  </strong>
+                  <span className="text-xs text-[#697781]">
+                    Clear skies and crisp mountain visibility
+                  </span>
                 </div>
-                <div className="p-3 rounded-xl bg-[#16A34A]/10 border border-[#16A34A]/20">
-                  <strong className="text-[#0F172A] block font-bold text-sm">Spring (Mar - May)</strong>
-                  <span className="text-[#64748B]">Wild blooming rhododendron forests</span>
+                <div className="p-3.5 rounded-lg bg-[#F7F9FA] border border-[#E1E7EA]">
+                  <strong className="text-[#14242D] block font-medium">
+                    Spring (Mar – May)
+                  </strong>
+                  <span className="text-xs text-[#697781]">
+                    Blooming rhododendron trails
+                  </span>
                 </div>
               </div>
             </div>
           </div>
         </div>
-      </div>
+      </Container>
     </section>
   );
 }

@@ -1,1076 +1,380 @@
-/* eslint-disable @typescript-eslint/no-explicit-any */
 "use client";
 
-import React, { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
+import React, { useMemo, useState } from "react";
 import Link from "next/link";
-import { useSession, signOut } from "next-auth/react";
-import { AdminNavbar } from "@/components/AdminNavbar";
-import { useCms, RoomItem, GalleryItem, ServiceItem } from "@/context/CmsContext";
+import {
+  ArrowRight,
+  BedDouble,
+  CalendarCheck2,
+  Clock,
+  DollarSign,
+  Download,
+  RefreshCw,
+} from "lucide-react";
+import { useCms } from "@/context/CmsContext";
 import { useToast } from "@/context/ToastContext";
-import { Building, Eye, LogOut, Folder, Loader2, KeyRound } from "lucide-react";
+import { AdminLayout } from "@/components/admin/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/shared/PageHeader";
+import { MetricCard } from "@/components/admin/dashboard/MetricCard";
+import { RevenueChart } from "@/components/admin/dashboard/RevenueChart";
+import { BookingBreakdownChart } from "@/components/admin/dashboard/BookingBreakdownChart";
+import { TodaysOperations } from "@/components/admin/dashboard/TodaysOperations";
+import { StatusBadge } from "@/components/admin/shared/StatusBadge";
+import {
+  addDaysToStr,
+  getNepalTodayStr,
+} from "@/components/rooms/rooms-utils";
+
+type DateRangePreset =
+  | "all"
+  | "today"
+  | "yesterday"
+  | "7d"
+  | "30d"
+  | "thisMonth"
+  | "lastMonth"
+  | "custom";
 
 export default function AdminDashboardPage() {
-  const router = useRouter();
-  const { data: session, status } = useSession();
-  const {
-    heroConfig,
-    updateHeroConfig,
-    rooms,
-    addRoom,
-    updateRoom,
-    deleteRoom,
-    bookings,
-    updateBookingStatus,
-    gallery,
-    addGalleryItem,
-    deleteGalleryItem,
-    coupons,
-    addCoupon,
-    toggleCouponActive,
-    deleteCoupon,
-    services,
-    addService,
-    deleteService,
-  } = useCms();
+  const { bookings, rooms, updateBookingStatus } = useCms();
+  const { toast } = useToast();
 
-  const [activeTab, setActiveTab] = useState<"analytics" | "rooms" | "bookings" | "hero" | "gallery" | "coupons" | "services">("analytics");
+  const todayNepal = getNepalTodayStr();
+  const [rangePreset, setRangePreset] = useState<DateRangePreset>("all");
+  const [customStart, setCustomStart] = useState("");
+  const [customEnd, setCustomEnd] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
 
-  // New Service state
-  const [newSrvTitle, setNewSrvTitle] = useState("");
-  const [newSrvCategory, setNewSrvCategory] = useState<ServiceItem["category"]>("Wellness & Safety");
-  const [newSrvPrice, setNewSrvPrice] = useState(0);
-  const [newSrvIcon, setNewSrvIcon] = useState("🫁");
-  const [newSrvDescription, setNewSrvDescription] = useState("");
-  const [newSrvIncluded, setNewSrvIncluded] = useState(true);
+  const dateBounds = useMemo(() => {
+    const yesterday = addDaysToStr(todayNepal, -1);
+    const d7 = addDaysToStr(todayNepal, -6);
+    const d30 = addDaysToStr(todayNepal, -29);
+    const [y, m] = todayNepal.split("-").map(Number);
+    const monthStart = `${y}-${String(m).padStart(2, "0")}-01`;
+    const prevMonthYear = m === 1 ? y - 1 : y;
+    const prevMonth = m === 1 ? 12 : m - 1;
+    const prevMonthStart = `${prevMonthYear}-${String(prevMonth).padStart(
+      2,
+      "0"
+    )}-01`;
+    const prevMonthLastDay = new Date(prevMonthYear, prevMonth, 0).getDate();
+    const prevMonthEnd = `${prevMonthYear}-${String(prevMonth).padStart(
+      2,
+      "0"
+    )}-${String(prevMonthLastDay).padStart(2, "0")}`;
 
-  // Hero form state
-  const [heroTitle, setHeroTitle] = useState(heroConfig.title);
-  const [heroSubtitle, setHeroSubtitle] = useState(heroConfig.subtitle);
-  const [heroBadge, setHeroBadge] = useState(heroConfig.badge);
-  const [autoSpeed, setAutoSpeed] = useState(heroConfig.autoSlideSpeed);
-  const [whatsappNumber, setWhatsappNumber] = useState(heroConfig.whatsappNumber || "9779846063557");
-
-  // New Room Form state
-  const [newRoomName, setNewRoomName] = useState("");
-  const [newRoomPrice, setNewRoomPrice] = useState(250);
-  const [newRoomCapacity, setNewRoomCapacity] = useState(2);
-  const [newRoomImage, setNewRoomImage] = useState("https://images.unsplash.com/photo-1590490360182-c33d57733427?auto=format&fit=crop&w=1200&q=80");
-
-  // New Gallery Form state
-  const [newGalTitle, setNewGalTitle] = useState("");
-  const [newGalCategory, setNewGalCategory] = useState<GalleryItem["category"]>("Sanctuary");
-  const [newGalUrl, setNewGalUrl] = useState("");
-
-  // Uploading Loading State
-  const [uploadingRoomImage, setUploadingRoomImage] = useState(false);
-  const [uploadingGalImage, setUploadingGalImage] = useState(false);
-
-  // New Coupon state
-  const [newCouponCode, setNewCouponCode] = useState("");
-  const [newCouponDiscount, setNewCouponDiscount] = useState(15);
-
-  const { toast, confirmModal } = useToast();
-
-  const handleFileUpload = async (
-    file: File,
-    setUrl: (url: string) => void,
-    setUploading: (uploading: boolean) => void
-  ) => {
-    if (!file) return;
-    setUploading(true);
-    try {
-      const formData = new FormData();
-      formData.append("file", file);
-
-      const res = await fetch("/api/upload", {
-        method: "POST",
-        body: formData,
-      });
-      const data = await res.json();
-      if (data.success && data.url) {
-        setUrl(data.url);
-        toast.success("Image uploaded successfully!", "Upload Complete");
-      } else {
-        toast.error("Upload failed: " + (data.message || "Unknown error"), "Upload Failed");
-      }
-    } catch (err) {
-      toast.error("Error uploading file to server", "Upload Error");
-    } finally {
-      setUploading(false);
+    switch (rangePreset) {
+      case "today":
+        return { start: todayNepal, end: todayNepal };
+      case "yesterday":
+        return { start: yesterday, end: yesterday };
+      case "7d":
+        return { start: d7, end: todayNepal };
+      case "30d":
+        return { start: d30, end: todayNepal };
+      case "thisMonth":
+        return { start: monthStart, end: todayNepal };
+      case "lastMonth":
+        return { start: prevMonthStart, end: prevMonthEnd };
+      case "custom":
+        return { start: customStart, end: customEnd };
+      default:
+        return { start: "", end: "" };
     }
-  };
+  }, [rangePreset, todayNepal, customStart, customEnd]);
 
-  useEffect(() => {
-    if (status === "unauthenticated") {
-      const isAuthFallback = localStorage.getItem("admin_auth") === "true";
-      if (!isAuthFallback) {
-        router.push("/admin/login");
-      }
-    }
-  }, [status, router]);
+  const filteredBookings = useMemo(() => {
+    if (!dateBounds.start && !dateBounds.end) return bookings;
+    return bookings.filter((b) => {
+      const refDate = b.checkIn || b.createdAt;
+      if (!refDate) return true;
+      if (dateBounds.start && refDate < dateBounds.start) return false;
+      if (dateBounds.end && refDate > dateBounds.end) return false;
+      return true;
+    });
+  }, [bookings, dateBounds]);
 
-  if (status === "loading") {
-    return (
-      <div className="min-h-screen bg-[#0F172A] text-white flex items-center justify-center p-6">
-        <div className="text-center space-y-3 font-mono">
-          <span className="w-3 h-3 rounded-full bg-[#4F9CF9] animate-ping inline-block" />
-          <p className="text-sm text-slate-300">Validating NextAuth Session Security...</p>
-        </div>
-      </div>
+  const metrics = useMemo(() => {
+    const confirmed = filteredBookings.filter((b) => b.status === "Confirmed");
+    const pending = filteredBookings.filter((b) => b.status === "Pending");
+    const confirmedRevenue = confirmed.reduce(
+      (sum, b) => sum + (b.totalAmount || 0),
+      0
     );
-  }
+    const pendingValue = pending.reduce(
+      (sum, b) => sum + (b.totalAmount || 0),
+      0
+    );
 
-  const totalRevenue = bookings.reduce((sum, b) => (b.status === "Confirmed" ? sum + b.totalAmount : sum), 0);
-  const activeBookingsCount = bookings.filter((b) => b.status === "Confirmed").length;
+    const occupiedTodayCount = bookings.filter(
+      (b) =>
+        b.status === "Confirmed" &&
+        b.checkIn <= todayNepal &&
+        b.checkOut > todayNepal
+    ).length;
 
-  const handleLogout = async () => {
-    const ok = await confirmModal({
-      title: "Log Out of Admin Portal",
-      message: "Are you sure you want to end your executive session and log out?",
-      confirmText: "Log Out",
-      type: "warning",
-    });
-    if (ok) {
-      localStorage.removeItem("admin_auth");
-      await signOut({ callbackUrl: "/admin/login" });
+    const availableRoomsCount = rooms.filter((r) => r.available !== false).length;
+    const occupancyRate =
+      rooms.length > 0
+        ? Math.min(100, Math.round((occupiedTodayCount / rooms.length) * 100))
+        : 0;
+
+    return {
+      confirmedRevenue,
+      pendingValue,
+      totalBookings: filteredBookings.length,
+      confirmedCount: confirmed.length,
+      pendingCount: pending.length,
+      occupancyRate,
+      occupiedTodayCount,
+      availableRoomsCount,
+    };
+  }, [filteredBookings, bookings, rooms, todayNepal]);
+
+  const handleRefresh = async () => {
+    setRefreshing(true);
+    try {
+      await Promise.all([
+        fetch("/api/bookings", { cache: "no-store" }),
+        fetch("/api/rooms", { cache: "no-store" }),
+      ]);
+      toast.info("Live reservation and room state refreshed.");
+    } catch {
+      toast.error("Could not refresh server telemetry.");
+    } finally {
+      setRefreshing(false);
     }
   };
 
-  const handleSaveHero = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const ok = await confirmModal({
-      title: "Update Hero & WhatsApp Settings",
-      message: "Are you sure you want to save and publish these Hero headline & WhatsApp settings live to the website?",
-      confirmText: "Save & Publish",
-      type: "info",
-    });
-    if (!ok) return;
-
-    await updateHeroConfig({
-      title: heroTitle,
-      subtitle: heroSubtitle,
-      badge: heroBadge,
-      autoSlideSpeed: Number(autoSpeed),
-      whatsappNumber: whatsappNumber,
-    });
-    toast.success("Hero & WhatsApp settings updated live!", "Settings Saved");
-  };
-
-  const handleCreateRoom = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newRoomName.trim()) {
-      toast.warning("Please enter a room name.", "Validation Error");
-      return;
-    }
-    const ok = await confirmModal({
-      title: "Publish New Suite",
-      message: `Are you sure you want to publish "${newRoomName.trim()}" at $${newRoomPrice}/night live to the website?`,
-      confirmText: "Publish Suite",
-      type: "success",
-    });
-    if (!ok) return;
-
-    await addRoom({
-      name: newRoomName.trim(),
-      category: "Standard",
-      pricePerNight: Number(newRoomPrice),
-      capacity: Number(newRoomCapacity || 2),
-      size: "42 m²",
-      view: "Mountain Sanctuary View",
-      rating: 4.9,
-      description: "Custom mountain room configured via Admin CMS.",
-      images: [newRoomImage],
-      amenities: ["Radiant Floor Heating", "Panoramic Window", "Oxygen Pure Air"],
-      featured: true,
-      available: true,
-    });
-    const roomName = newRoomName;
-    setNewRoomName("");
-    toast.success(`Suite "${roomName}" added and published to website!`, "Suite Published");
-  };
-
-  const handleCreateGallery = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newGalTitle.trim() || !newGalUrl.trim()) {
-      toast.warning("Please provide both photo title and image URL.", "Validation Error");
-      return;
-    }
-    const ok = await confirmModal({
-      title: "Publish Gallery Photo",
-      message: `Publish photo "${newGalTitle.trim()}" to the ${newGalCategory} section?`,
-      confirmText: "Publish Photo",
-      type: "success",
-    });
-    if (!ok) return;
-
-    await addGalleryItem({
-      title: newGalTitle.trim(),
-      category: newGalCategory,
-      imageUrl: newGalUrl.trim(),
-    });
-    const title = newGalTitle;
-    setNewGalTitle("");
-    setNewGalUrl("");
-    toast.success(`Gallery photo "${title}" published live!`, "Gallery Updated");
-  };
-
-  const handleCreateCoupon = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newCouponCode.trim()) {
-      toast.warning("Please enter a coupon code.", "Validation Error");
-      return;
-    }
-    const code = newCouponCode.trim().toUpperCase();
-    const ok = await confirmModal({
-      title: "Activate Promo Coupon",
-      message: `Activate promo code "${code}" granting a ${newCouponDiscount}% discount?`,
-      confirmText: "Activate Coupon",
-      type: "success",
-    });
-    if (!ok) return;
-
-    await addCoupon({
-      code,
-      discountPercent: Number(newCouponDiscount),
-      active: true,
-    });
-    const discount = newCouponDiscount;
-    setNewCouponCode("");
-    toast.success(`Promo coupon ${code} (${discount}% OFF) activated!`, "Coupon Created");
-  };
-
-  const handleCreateService = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!newSrvTitle.trim()) {
-      toast.warning("Please enter a service title.", "Validation Error");
-      return;
-    }
-    const ok = await confirmModal({
-      title: "Publish Sanctuary Service",
-      message: `Publish "${newSrvTitle.trim()}" (${newSrvCategory}) live to the website?`,
-      confirmText: "Publish Service",
-      type: "success",
-    });
-    if (!ok) return;
-
-    await addService({
-      title: newSrvTitle.trim(),
-      category: newSrvCategory,
-      price: Number(newSrvPrice),
-      icon: newSrvIcon || "mountain",
-      description: newSrvDescription || `${newSrvTitle} service at Annapurna Base Camp Sanctuary.`,
-      included: newSrvIncluded,
-    });
-    const title = newSrvTitle;
-    setNewSrvTitle("");
-    setNewSrvDescription("");
-    toast.success(`Published service "${title}"!`, "Service Published");
-  };
-
-  const handleToggleRoom = async (id: string, currentAvailable: boolean, name: string) => {
-    const nextState = !currentAvailable;
-    const ok = await confirmModal({
-      title: nextState ? "Mark Suite as Available" : "Mark Suite as Booked",
-      message: `Are you sure you want to mark "${name}" as ${nextState ? "Available for reservations" : "Booked / Unavailable"}?`,
-      confirmText: nextState ? "Mark Available" : "Mark Booked",
-      type: nextState ? "success" : "warning",
-    });
-    if (ok) {
-      await updateRoom(id, { available: nextState });
-      toast.info(`"${name}" is now marked as ${nextState ? "Available" : "Booked"}.`);
-    }
-  };
-
-  const handleToggleCoupon = async (code: string, currentActive: boolean) => {
-    const nextState = !currentActive;
-    const ok = await confirmModal({
-      title: nextState ? "Activate Promo Coupon" : "Deactivate Promo Coupon",
-      message: `Are you sure you want to ${nextState ? "activate" : "deactivate"} promo coupon "${code}"?`,
-      confirmText: nextState ? "Activate" : "Deactivate",
-      type: nextState ? "success" : "warning",
-    });
-    if (ok) {
-      await toggleCouponActive(code, nextState);
-      toast.info(`Coupon "${code}" is now ${nextState ? "Active" : "Deactivated"}.`);
-    }
-  };
-
-  const handleBookingAction = async (id: string, newStatus: "Confirmed" | "Cancelled", guestName: string) => {
-    const isApprove = newStatus === "Confirmed";
-    const ok = await confirmModal({
-      title: isApprove ? "Approve Guest Reservation" : "Reject Guest Reservation",
-      message: `Are you sure you want to ${isApprove ? "approve and confirm" : "reject"} booking ${id} for ${guestName}?`,
-      confirmText: isApprove ? "Confirm Booking" : "Reject Booking",
-      type: isApprove ? "success" : "danger",
-    });
-    if (ok) {
-      await updateBookingStatus(id, newStatus);
-      if (isApprove) {
-        toast.success(`Booking ${id} for ${guestName} approved!`, "Reservation Confirmed");
-      } else {
-        toast.info(`Booking ${id} marked as Rejected.`);
-      }
-    }
-  };
-
-  const handleBookingStatusDropdown = async (id: string, newStatus: "Confirmed" | "Pending" | "Cancelled", guestName: string) => {
-    const ok = await confirmModal({
-      title: "Update Reservation Status",
-      message: `Change booking status for ${guestName} (${id}) to "${newStatus}"?`,
-      confirmText: `Set to ${newStatus}`,
-      type: newStatus === "Cancelled" ? "danger" : newStatus === "Confirmed" ? "success" : "warning",
-    });
-    if (ok) {
-      await updateBookingStatus(id, newStatus);
-      toast.info(`Booking ${id} status set to ${newStatus}.`);
-    }
-  };
-
-  const handleDeleteRoom = async (id: string, name: string) => {
-    const ok = await confirmModal({
-      title: "Delete Room Suite",
-      message: `Are you sure you want to permanently delete "${name}"? This will remove the suite from public reservations.`,
-      confirmText: "Delete Suite",
-      type: "danger",
-    });
-    if (ok) {
-      await deleteRoom(id);
-      toast.success(`Suite "${name}" deleted successfully.`);
-    }
-  };
-
-  const handleDeleteService = async (id: string, title: string) => {
-    const ok = await confirmModal({
-      title: "Delete Sanctuary Service",
-      message: `Are you sure you want to delete "${title}"?`,
-      confirmText: "Delete Service",
-      type: "danger",
-    });
-    if (ok) {
-      await deleteService(id);
-      toast.success(`Service "${title}" deleted.`);
-    }
-  };
-
-  const handleDeleteGallery = async (id: string, title: string) => {
-    const ok = await confirmModal({
-      title: "Delete Gallery Photo",
-      message: `Remove photo "${title}" from the public gallery?`,
-      confirmText: "Delete Photo",
-      type: "danger",
-    });
-    if (ok) {
-      await deleteGalleryItem(id);
-      toast.success(`Photo "${title}" removed.`);
-    }
-  };
-
-  const handleDeleteCoupon = async (code: string) => {
-    const ok = await confirmModal({
-      title: "Delete Promo Coupon",
-      message: `Are you sure you want to delete promo coupon "${code}"? Trekkers will no longer be able to use it.`,
-      confirmText: "Delete Coupon",
-      type: "danger",
-    });
-    if (ok) {
-      await deleteCoupon(code);
-      toast.success(`Coupon "${code}" deleted.`);
-    }
+  const handleExportCsv = () => {
+    const headers = [
+      "Booking ID",
+      "Guest Name",
+      "Email",
+      "Phone",
+      "Room",
+      "Check-In",
+      "Check-Out",
+      "Guests",
+      "Total USD",
+      "Status",
+    ];
+    const rows = filteredBookings.map((b) =>
+      [
+        b.id,
+        `"${b.guestName.replace(/"/g, '""')}"`,
+        b.guestEmail,
+        b.guestPhone,
+        `"${b.roomName.replace(/"/g, '""')}"`,
+        b.checkIn,
+        b.checkOut,
+        b.guestsCount,
+        b.totalAmount,
+        b.status,
+      ].join(",")
+    );
+    const csv = [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `annapurna-bookings-${todayNepal}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast.success(`Exported ${filteredBookings.length} booking records.`);
   };
 
   return (
-    <div className="min-h-screen flex flex-col bg-[#395371] text-white">
-      <main className="flex-grow max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 w-full">
-        {/* Top Header Bar */}
-        <div className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/15 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#4F9CF9] text-[#0F172A] flex items-center justify-center font-bold shadow-lg">
-              <Building className="w-6 h-6 text-[#0F172A]" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-[#16A34A] animate-pulse" />
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-white">
-                  Annapurna Admin Executive Dashboard
-                </h1>
-              </div>
-              <span className="text-xs font-mono text-[#4F9CF9]">
-                LIVE PRISMA & POSTGRESQL MANAGEMENT PORTAL
-              </span>
-            </div>
-          </div>
+    <AdminLayout>
+      <div className="space-y-6">
+        <PageHeader
+          title="Dashboard"
+          description="Here's what's happening at your guesthouse today."
+          actions={
+            <>
+              <select
+                aria-label="Date range filter"
+                value={rangePreset}
+                onChange={(e) =>
+                  setRangePreset(e.target.value as DateRangePreset)
+                }
+                className="h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13.5px] font-medium text-[var(--adm-text)] focus:outline-none focus:border-[var(--adm-accent)]"
+              >
+                <option value="all">All recorded dates</option>
+                <option value="today">Today (Nepal)</option>
+                <option value="yesterday">Yesterday</option>
+                <option value="7d">Last 7 days</option>
+                <option value="30d">Last 30 days</option>
+                <option value="thisMonth">This month</option>
+                <option value="lastMonth">Last month</option>
+                <option value="custom">Custom range</option>
+              </select>
 
-          <div className="flex items-center gap-3">
-            <Link
-              href="/admin/account"
-              className="px-4 py-2.5 rounded-xl bg-[#16A34A]/20 hover:bg-[#16A34A]/40 font-bold text-xs text-emerald-200 transition-colors border border-[#16A34A]/30 flex items-center gap-1.5"
-            >
-              <KeyRound className="w-4 h-4 text-emerald-400" />
-              <span>Account Settings</span>
-            </Link>
-            <Link
-              href="/"
-              className="px-4 py-2.5 rounded-xl bg-white/10 hover:bg-white/20 font-bold text-xs text-slate-200 transition-colors border border-white/15 flex items-center gap-1.5"
-            >
-              <Eye className="w-4 h-4 text-[#4F9CF9]" />
-              <span>View Public Site</span>
-            </Link>
-            <button
-              onClick={handleLogout}
-              className="px-4 py-2.5 rounded-xl bg-red-500/20 hover:bg-red-500/40 text-red-300 font-bold text-xs border border-red-500/30 transition-colors flex items-center gap-1.5"
-            >
-              <span>Sign Out</span>
-              <LogOut className="w-4 h-4" />
-            </button>
-          </div>
-        </div>
-
-        {/* Navigation Tabs */}
-        <div className="flex flex-wrap items-center gap-2 pb-2 border-b border-white/10">
-          {[
-            { id: "analytics", label: "Analytics Overview" },
-            { id: "rooms", label: "Rooms CRUD" },
-            { id: "services", label: "Services Manager" },
-            { id: "bookings", label: "Bookings Engine" },
-            { id: "hero", label: "Hero Content CMS" },
-            { id: "gallery", label: "Gallery Manager" },
-            { id: "coupons", label: "Discount Coupons" },
-          ].map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
-              className={`px-5 py-3 rounded-2xl text-xs font-bold transition-all whitespace-nowrap ${
-                activeTab === tab.id
-                  ? "bg-[#4F9CF9] text-white shadow-lg shadow-[#4F9CF9]/30"
-                  : "bg-white/5 text-slate-300 border border-white/10 hover:bg-white/10"
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
-
-        {/* Tab Contents */}
-        <div className="space-y-6">
-          {/* ANALYTICS */}
-          {activeTab === "analytics" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                <div className="bg-white/5 p-5 rounded-2xl border border-white/10 space-y-1">
-                  <span className="text-xs text-slate-400 block font-mono">TOTAL REVENUE</span>
-                  <span className="text-3xl font-extrabold text-[#16A34A]">${totalRevenue} USD</span>
-                </div>
-                <div className="bg-white/5 p-5 rounded-2xl border border-white/10 space-y-1">
-                  <span className="text-xs text-slate-400 block font-mono">CONFIRMED BOOKINGS</span>
-                  <span className="text-3xl font-extrabold text-[#4F9CF9]">{activeBookingsCount}</span>
-                </div>
-                <div className="bg-white/5 p-5 rounded-2xl border border-white/10 space-y-1">
-                  <span className="text-xs text-slate-400 block font-mono">TOTAL ROOM SUITES</span>
-                  <span className="text-3xl font-extrabold text-white">{rooms.length}</span>
-                </div>
-                <div className="bg-white/5 p-5 rounded-2xl border border-white/10 space-y-1">
-                  <span className="text-xs text-slate-400 block font-mono">ESTIMATED OCCUPANCY</span>
-                  <span className="text-3xl font-extrabold text-[#F97316]">94%</span>
-                </div>
-              </div>
-
-              {/* Curved Line Revenue Analytics Graph */}
-              <div className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/10 space-y-4">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <h3 className="text-sm font-bold text-white uppercase tracking-wider">Revenue & Reservation Growth Curve</h3>
-                    <p className="text-xs text-slate-400">Smooth curved performance telemetry (2026 Himalayan Trek Season)</p>
-                  </div>
-                  <span className="px-3 py-1 rounded-full bg-[#16A34A]/20 text-[#16A34A] text-xs font-mono font-bold">
-                    +34.2% Growth Curve
-                  </span>
-                </div>
-
-                {/* SVG Smooth Curved Line Chart */}
-                <div className="relative w-full h-48 pt-4">
-                  <svg className="w-full h-full overflow-visible" viewBox="0 0 600 160" preserveAspectRatio="none">
-                    <defs>
-                      <linearGradient id="smoothCurveAreaDash" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#4F9CF9" stopOpacity="0.4" />
-                        <stop offset="100%" stopColor="#4F9CF9" stopOpacity="0.0" />
-                      </linearGradient>
-                      <linearGradient id="smoothLineGradDash" x1="0%" y1="0%" x2="100%" y2="0%">
-                        <stop offset="0%" stopColor="#4F9CF9" />
-                        <stop offset="50%" stopColor="#16A34A" />
-                        <stop offset="100%" stopColor="#F97316" />
-                      </linearGradient>
-                    </defs>
-
-                    <line x1="0" y1="20" x2="600" y2="20" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 4" />
-                    <line x1="0" y1="60" x2="600" y2="60" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 4" />
-                    <line x1="0" y1="100" x2="600" y2="100" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 4" />
-                    <line x1="0" y1="140" x2="600" y2="140" stroke="rgba(255,255,255,0.08)" strokeDasharray="4 4" />
-
-                    <path
-                      d="M 0 140 C 80 120, 140 90, 200 100 C 260 110, 320 40, 380 50 C 440 60, 500 20, 600 15 L 600 150 L 0 150 Z"
-                      fill="url(#smoothCurveAreaDash)"
-                    />
-
-                    <path
-                      d="M 0 140 C 80 120, 140 90, 200 100 C 260 110, 320 40, 380 50 C 440 60, 500 20, 600 15"
-                      fill="none"
-                      stroke="url(#smoothLineGradDash)"
-                      strokeWidth="4"
-                      strokeLinecap="round"
-                    />
-                  </svg>
-                </div>
-              </div>
-
-              <div className="bg-white/5 p-6 rounded-3xl border border-white/10 space-y-4">
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">Recent Guest Logs</h3>
-                <div className="space-y-2 text-xs">
-                  {bookings.map((b) => (
-                    <div key={b.id} className="flex justify-between items-center p-3 rounded-2xl bg-white/5 border border-white/10">
-                      <div>
-                        <strong className="text-white block">{b.guestName} ({b.roomName})</strong>
-                        <span className="text-slate-400">{b.checkIn} → {b.checkOut} • {b.guestEmail}</span>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        <div className="text-right">
-                          <span className="font-mono font-bold text-[#4F9CF9] text-sm block">${b.totalAmount}</span>
-                          <span className={`text-[10px] font-bold px-2 py-0.5 rounded ${b.status === "Confirmed" ? "bg-[#16A34A]/20 text-[#16A34A]" : b.status === "Pending" ? "bg-amber-500/20 text-amber-300" : "bg-red-500/20 text-red-400"}`}>
-                            {b.status}
-                          </span>
-                        </div>
-                        {b.status === "Pending" && (
-                          <div className="flex items-center gap-1">
-                            <button
-                              onClick={() => handleBookingAction(b.id, "Confirmed", b.guestName)}
-                              className="px-2.5 py-1 rounded-lg bg-[#16A34A] text-white text-[10px] font-bold hover:bg-[#138a3e] cursor-pointer"
-                            >
-                              Approve
-                            </button>
-                            <button
-                              onClick={() => handleBookingAction(b.id, "Cancelled", b.guestName)}
-                              className="px-2.5 py-1 rounded-lg bg-red-500/20 border border-red-500/30 text-red-300 text-[10px] font-bold hover:bg-red-500/40 cursor-pointer"
-                            >
-                              Reject
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ROOMS MANAGER */}
-          {activeTab === "rooms" && (
-            <div className="space-y-8">
-              <form onSubmit={handleCreateRoom} className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/10 space-y-4">
-                <h3 className="text-sm font-bold text-[#4F9CF9] uppercase tracking-wider">+ Add New Suite to Catalog</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Room Name</label>
-                    <input
-                      type="text"
-                      required
-                      value={newRoomName}
-                      onChange={(e) => setNewRoomName(e.target.value)}
-                      placeholder="e.g. Dhaulagiri Horizon Suite"
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Price / Night ($)</label>
-                    <input
-                      type="number"
-                      required
-                      value={newRoomPrice}
-                      onChange={(e) => setNewRoomPrice(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Guest Capacity</label>
-                    <input
-                      type="number"
-                      required
-                      min={1}
-                      max={10}
-                      value={newRoomCapacity}
-                      onChange={(e) => setNewRoomCapacity(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                </div>
-                <div>
-                  <label className="text-xs text-slate-300 block mb-1">Room Photo (URL or Upload from Device)</label>
-                  <div className="space-y-2">
-                    <div className="space-y-2">
-                      <input
-                        type="text"
-                        required
-                        value={newRoomImage}
-                        onChange={(e) => setNewRoomImage(e.target.value)}
-                        placeholder="https://... or /uploads/..."
-                        className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                      />
-                      <label className="w-full px-4 py-2.5 rounded-xl bg-[#4F9CF9]/20 hover:bg-[#4F9CF9]/30 text-[#4F9CF9] border border-[#4F9CF9]/40 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all">
-                        <span>
-                          {uploadingRoomImage ? (
-                            <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Uploading image to server...</span>
-                          ) : (
-                            <span className="flex items-center gap-2"><Folder className="w-4 h-4 text-[#4F9CF9]" /> Choose & Upload Local Image File</span>
-                          )}
-                        </span>
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(e) => {
-                            if (e.target.files?.[0]) {
-                              handleFileUpload(e.target.files[0], setNewRoomImage, setUploadingRoomImage);
-                            }
-                          }}
-                        />
-                      </label>
-                    </div>
-
-                    {newRoomImage && (
-                      <div className="flex items-center gap-3 pt-1">
-                        <img src={newRoomImage} alt="Room Preview" className="w-14 h-10 object-cover rounded-lg border border-white/20" />
-                        <span className="text-[10px] font-mono text-slate-400 truncate">Saved to: {newRoomImage}</span>
-                      </div>
-                    )}
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-xs hover:bg-[#138a3e]"
-                >
-                  Publish New Room
-                </button>
-              </form>
-
-              <div className="space-y-3">
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">Active Rooms Catalog ({rooms.length})</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {rooms.map((r) => {
-                    const isAvailable = r.available !== false;
-                    return (
-                      <div key={r.id} className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between gap-3">
-                        <div className="space-y-1 min-w-0">
-                          <strong className="text-white block text-sm truncate">{r.name}</strong>
-                          <span className="text-xs text-slate-400 block">${r.pricePerNight} / night • {r.capacity} Guests</span>
-                          <span className={`inline-block px-2 py-0.5 rounded text-[10px] font-bold ${
-                            isAvailable ? "bg-emerald-500/20 text-emerald-300 border border-emerald-500/30" : "bg-rose-500/20 text-rose-300 border border-rose-500/30"
-                          }`}>
-                            {isAvailable ? "Available" : "Booked"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <button
-                            onClick={() => handleToggleRoom(r.id, isAvailable, r.name)}
-                            className={`px-2.5 py-1 rounded-lg text-xs font-bold border cursor-pointer ${
-                              isAvailable ? "bg-rose-500/20 hover:bg-rose-500/30 text-rose-300 border-rose-500/30" : "bg-emerald-500/20 hover:bg-emerald-500/30 text-emerald-300 border-emerald-500/30"
-                            }`}
-                          >
-                            {isAvailable ? "Mark Booked" : "Mark Available"}
-                          </button>
-                          <button
-                            onClick={() => handleDeleteRoom(r.id, r.name)}
-                            className="px-2.5 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 text-xs font-bold"
-                          >
-                            Delete
-                          </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* SERVICES MANAGER */}
-          {activeTab === "services" && (
-            <div className="space-y-8">
-              <form onSubmit={handleCreateService} className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/10 space-y-4">
-                <h3 className="text-sm font-bold text-[#4F9CF9] uppercase tracking-wider">+ Add New Guesthouse Service</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Service Title</label>
-                    <input
-                      type="text"
-                      required
-                      value={newSrvTitle}
-                      onChange={(e) => setNewSrvTitle(e.target.value)}
-                      placeholder="e.g. Helicopter Charter Service"
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Category</label>
-                    <select
-                      value={newSrvCategory}
-                      onChange={(e) => setNewSrvCategory(e.target.value as any)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs focus:outline-none cursor-pointer"
-                    >
-                      <option value="Wellness & Safety" className="bg-[#0F172A]">Wellness & Safety</option>
-                      <option value="Logistics & Transport" className="bg-[#0F172A]">Logistics & Transport</option>
-                      <option value="Dining & Comfort" className="bg-[#0F172A]">Dining & Comfort</option>
-                      <option value="Connectivity" className="bg-[#0F172A]">Connectivity</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Icon / Emoji</label>
-                    <input
-                      type="text"
-                      required
-                      value={newSrvIcon}
-                      onChange={(e) => setNewSrvIcon(e.target.value)}
-                      placeholder="activity or helicopter"
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Price ($0 for Complimentary)</label>
-                    <input
-                      type="number"
-                      required
-                      value={newSrvPrice}
-                      onChange={(e) => {
-                        const val = Number(e.target.value);
-                        setNewSrvPrice(val);
-                        setNewSrvIncluded(val === 0);
-                      }}
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Perk Type</label>
-                    <select
-                      value={newSrvIncluded ? "true" : "false"}
-                      onChange={(e) => setNewSrvIncluded(e.target.value === "true")}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs focus:outline-none cursor-pointer"
-                    >
-                      <option value="true" className="bg-[#0F172A]">Complimentary Perk</option>
-                      <option value="false" className="bg-[#0F172A]">Add-On Service</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="text-xs text-slate-300 block mb-1">Service Description</label>
-                  <textarea
-                    rows={2}
-                    required
-                    value={newSrvDescription}
-                    onChange={(e) => setNewSrvDescription(e.target.value)}
-                    placeholder="Describe service features..."
-                    className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
+              {rangePreset === "custom" && (
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="date"
+                    value={customStart}
+                    onChange={(e) => setCustomStart(e.target.value)}
+                    aria-label="Start date"
+                    className="h-10 px-2.5 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13px] text-[var(--adm-text)]"
+                  />
+                  <span className="text-[var(--adm-muted)] text-[12px]">→</span>
+                  <input
+                    type="date"
+                    value={customEnd}
+                    onChange={(e) => setCustomEnd(e.target.value)}
+                    aria-label="End date"
+                    className="h-10 px-2.5 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[13px] text-[var(--adm-text)]"
                   />
                 </div>
+              )}
 
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-xs hover:bg-[#138a3e]"
-                >
-                  Publish Service
-                </button>
-              </form>
-
-              <div className="space-y-3">
-                <h3 className="text-sm font-bold text-white uppercase tracking-wider">Active Services ({services.length})</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  {services.map((srv) => (
-                    <div key={srv.id} className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
-                      <div className="flex items-center gap-3">
-                        <span className="text-2xl p-2 rounded-xl bg-white/10">{srv.icon}</span>
-                        <div>
-                          <strong className="text-white block text-sm">{srv.title}</strong>
-                          <span className="text-xs text-slate-400">{srv.category} • {srv.included ? "Complimentary" : `$${srv.price}`}</span>
-                        </div>
-                      </div>
-                      <button
-                        onClick={() => handleDeleteService(srv.id, srv.title)}
-                        className="px-3 py-1 rounded-lg bg-red-500/20 hover:bg-red-500/40 text-red-300 text-xs font-bold"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* BOOKINGS */}
-          {activeTab === "bookings" && (
-            <div className="space-y-4">
-              <h3 className="text-sm font-bold text-white uppercase tracking-wider">Guest Reservations Engine</h3>
-              <div className="space-y-3">
-                {bookings.map((b) => (
-                  <div key={b.id} className="p-4 sm:p-5 rounded-2xl bg-white/5 border border-white/10 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 text-xs">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono font-bold text-[#4F9CF9]">{b.id}</span>
-                        <strong className="text-white text-sm">{b.guestName}</strong>
-                      </div>
-                      <span className="text-slate-300 block">{b.roomName} • {b.checkIn} to {b.checkOut} ({b.guestsCount} Guests)</span>
-                      <span className="text-slate-400 block">{b.guestEmail} • Phone: {b.guestPhone}</span>
-                    </div>
-
-                    <div className="flex items-center gap-3">
-                      <span className="font-mono font-bold text-lg text-white">${b.totalAmount}</span>
-
-                      <select
-                        value={b.status}
-                        onChange={(e) => handleBookingStatusDropdown(b.id, e.target.value as any, b.guestName)}
-                        className="px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-bold text-xs focus:outline-none cursor-pointer"
-                      >
-                        <option value="Confirmed" className="bg-[#0F172A]">Confirmed</option>
-                        <option value="Pending" className="bg-[#0F172A]">Pending</option>
-                        <option value="Cancelled" className="bg-[#0F172A]">Cancelled</option>
-                      </select>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* HERO CMS */}
-          {activeTab === "hero" && (
-            <form onSubmit={handleSaveHero} className="space-y-4 bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/10">
-              <h3 className="text-sm font-bold text-[#4F9CF9] uppercase tracking-wider">Edit Hero Section CMS</h3>
-              <div>
-                <label className="text-xs text-slate-300 block mb-1">Main Hero Heading</label>
-                <input
-                  type="text"
-                  value={heroTitle}
-                  onChange={(e) => setHeroTitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-300 block mb-1">Subtitle Description</label>
-                <textarea
-                  rows={3}
-                  value={heroSubtitle}
-                  onChange={(e) => setHeroSubtitle(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-300 block mb-1">Hero Top Badge Text</label>
-                <input
-                  type="text"
-                  value={heroBadge}
-                  onChange={(e) => setHeroBadge(e.target.value)}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-300 block mb-1">Auto-Slide Duration (ms)</label>
-                <input
-                  type="number"
-                  value={autoSpeed}
-                  onChange={(e) => setAutoSpeed(Number(e.target.value))}
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs text-[#25D366] font-bold block mb-1 uppercase tracking-wider">
-                  Expedition Official WhatsApp Phone Number (e.g. 9779846063557)
-                </label>
-                <input
-                  type="text"
-                  value={whatsappNumber}
-                  onChange={(e) => setWhatsappNumber(e.target.value)}
-                  placeholder="9779846063557"
-                  className="w-full px-3 py-2 rounded-xl bg-white/10 border border-[#25D366]/30 text-white text-sm focus:border-[#25D366]"
-                />
-                <span className="text-[11px] text-slate-400 block mt-1">
-                  When guests submit reservations, booking details will be dispatched to this WhatsApp contact.
-                </span>
-              </div>
               <button
-                type="submit"
-                className="px-6 py-3 rounded-xl bg-[#F97316] text-white font-bold text-xs hover:bg-[#ea6200]"
+                type="button"
+                onClick={handleRefresh}
+                disabled={refreshing}
+                className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] hover:bg-[var(--adm-active-nav)] text-[13.5px] font-medium text-[var(--adm-text)] transition-colors cursor-pointer"
               >
-                Save Hero Settings Live
+                <RefreshCw
+                  className={`w-3.5 h-3.5 ${refreshing ? "animate-spin" : ""}`}
+                />
+                <span>Refresh</span>
               </button>
-            </form>
-          )}
 
-          {/* GALLERY CMS */}
-          {activeTab === "gallery" && (
-            <div className="space-y-6">
-              <form onSubmit={handleCreateGallery} className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/10 space-y-4">
-                <h3 className="text-sm font-bold text-[#4F9CF9] uppercase tracking-wider">+ Add Photo to Gallery</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Title / Caption</label>
-                    <input
-                      type="text"
-                      required
-                      value={newGalTitle}
-                      onChange={(e) => setNewGalTitle(e.target.value)}
-                      placeholder="e.g. Base Camp Viewpoint"
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Category</label>
-                    <select
-                      value={newGalCategory}
-                      onChange={(e) => setNewGalCategory(e.target.value as any)}
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 hover:bg-white/15 border border-white/20 text-white font-semibold text-xs focus:outline-none cursor-pointer"
-                    >
-                      <option value="Sanctuary" className="bg-[#0F172A]">Sanctuary</option>
-                      <option value="Suites" className="bg-[#0F172A]">Suites</option>
-                      <option value="Dining" className="bg-[#0F172A]">Dining</option>
-                      <option value="Peaks" className="bg-[#0F172A]">Peaks</option>
-                    </select>
-                  </div>
-                </div>
-                <div>
-                  <label className="text-xs text-slate-300 block mb-1">Gallery Photo (URL or Upload from Device)</label>
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      required
-                      value={newGalUrl}
-                      onChange={(e) => setNewGalUrl(e.target.value)}
-                      placeholder="https://... or /uploads/..."
-                      className="w-full px-3.5 py-2.5 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                    <label className="w-full px-4 py-2.5 rounded-xl bg-[#4F9CF9]/20 hover:bg-[#4F9CF9]/30 text-[#4F9CF9] border border-[#4F9CF9]/40 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-all">
-                      <span>
-                        {uploadingGalImage ? (
-                          <span className="flex items-center gap-2"><Loader2 className="w-4 h-4 animate-spin" /> Uploading image to server...</span>
-                        ) : (
-                          <span className="flex items-center gap-2"><Folder className="w-4 h-4 text-[#4F9CF9]" /> Choose & Upload Local Image File</span>
-                        )}
-                      </span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => {
-                          if (e.target.files?.[0]) {
-                            handleFileUpload(e.target.files[0], setNewGalUrl, setUploadingGalImage);
-                          }
-                        }}
-                      />
-                    </label>
-                  </div>
+              <button
+                type="button"
+                onClick={handleExportCsv}
+                className="inline-flex items-center gap-1.5 h-10 px-3.5 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] hover:bg-[var(--adm-active-nav)] text-[13.5px] font-medium text-[var(--adm-text)] transition-colors cursor-pointer"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>Export CSV</span>
+              </button>
+            </>
+          }
+        />
 
-                    {newGalUrl && (
-                      <div className="flex items-center gap-3 pt-1">
-                        <img src={newGalUrl} alt="Gallery Preview" className="w-14 h-10 object-cover rounded-lg border border-white/20" />
-                        <span className="text-[10px] font-mono text-slate-400 truncate">Saved to: {newGalUrl}</span>
-                      </div>
-                    )}
-                  </div>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-xs hover:bg-[#138a3e]"
-                >
-                  Publish Gallery Photo
-                </button>
-              </form>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
-                {gallery.map((g) => (
-                  <div key={g.id} className="relative rounded-2xl overflow-hidden group border border-white/10 h-40">
-                    <img src={g.imageUrl} alt={g.title} className="w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-black/60 p-3 flex flex-col justify-between opacity-0 group-hover:opacity-100 transition-opacity">
-                      <span className="text-xs font-bold text-white">{g.title}</span>
-                      <button
-                        onClick={() => handleDeleteGallery(g.id, g.title)}
-                        className="px-2 py-1 rounded bg-red-500/80 text-white text-[10px] font-bold"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* COUPONS */}
-          {activeTab === "coupons" && (
-            <div className="space-y-6">
-              <form onSubmit={handleCreateCoupon} className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/10 space-y-4">
-                <h3 className="text-sm font-bold text-[#4F9CF9] uppercase tracking-wider">+ Create Promo Discount Coupon</h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Coupon Code</label>
-                    <input
-                      type="text"
-                      required
-                      value={newCouponCode}
-                      onChange={(e) => setNewCouponCode(e.target.value)}
-                      placeholder="e.g. HIMALAYA20"
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm uppercase font-mono"
-                    />
-                  </div>
-                  <div>
-                    <label className="text-xs text-slate-300 block mb-1">Discount Percent (%)</label>
-                    <input
-                      type="number"
-                      required
-                      value={newCouponDiscount}
-                      onChange={(e) => setNewCouponDiscount(Number(e.target.value))}
-                      className="w-full px-3 py-2 rounded-xl bg-white/10 border border-white/15 text-white text-sm"
-                    />
-                  </div>
-                </div>
-                <button
-                  type="submit"
-                  className="px-5 py-2.5 rounded-xl bg-[#16A34A] text-white font-bold text-xs hover:bg-[#138a3e]"
-                >
-                  Create Coupon Code
-                </button>
-              </form>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                {coupons.map((c, i) => (
-                  <div key={i} className="p-4 rounded-2xl bg-white/5 border border-white/10 flex items-center justify-between">
-                    <div>
-                      <strong className="font-mono text-sm text-[#4F9CF9] block">{c.code}</strong>
-                      <span className="text-xs text-slate-400">{c.discountPercent}% OFF</span>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={() => handleToggleCoupon(c.code, c.active)}
-                        className={`px-2.5 py-1 rounded text-[10px] font-bold cursor-pointer transition-colors ${
-                          c.active ? "bg-[#16A34A]/20 text-[#16A34A] hover:bg-[#16A34A]/40" : "bg-amber-500/20 text-amber-300 hover:bg-amber-500/40"
-                        }`}
-                      >
-                        {c.active ? "ACTIVE" : "DEACTIVATED"}
-                      </button>
-                      <button
-                        onClick={() => handleDeleteCoupon(c.code)}
-                        className="px-2 py-1 rounded bg-red-500/20 hover:bg-red-500/40 text-red-300 text-[10px] font-bold cursor-pointer"
-                      >
-                        Delete
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
+        {/* Primary KPI Row */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 lg:gap-5">
+          <MetricCard
+            index={0}
+            label="Confirmed Revenue"
+            value={metrics.confirmedRevenue}
+            format="currency"
+            subtitle={
+              metrics.pendingValue > 0
+                ? `$${metrics.pendingValue.toLocaleString("en-US")} pending approval`
+                : "Verified confirmed bookings"
+            }
+            icon={DollarSign}
+            tone="success"
+          />
+          <MetricCard
+            index={1}
+            label="Total Bookings"
+            value={metrics.totalBookings}
+            subtitle={`${metrics.confirmedCount} confirmed · ${metrics.pendingCount} pending`}
+            icon={CalendarCheck2}
+          />
+          <MetricCard
+            index={2}
+            label="Today's Occupancy"
+            value={metrics.occupancyRate}
+            format="percent"
+            subtitle={`${metrics.occupiedTodayCount} of ${rooms.length} rooms occupied today`}
+            icon={BedDouble}
+            tone="accent"
+          />
+          <MetricCard
+            index={3}
+            label="Pending Requests"
+            value={metrics.pendingCount}
+            subtitle={`${metrics.availableRoomsCount} rooms listed available`}
+            icon={Clock}
+            tone={metrics.pendingCount > 0 ? "warning" : "default"}
+          />
         </div>
-      </main>
-    </div>
+
+        {/* Analytics Charts Row */}
+        <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
+          <div className="xl:col-span-8">
+            <RevenueChart bookings={filteredBookings} rooms={rooms} />
+          </div>
+          <div className="xl:col-span-4">
+            <BookingBreakdownChart bookings={filteredBookings} />
+          </div>
+        </div>
+
+        {/* Today's Operations Queue */}
+        <TodaysOperations
+          bookings={bookings}
+          todayNepal={todayNepal}
+          onUpdateStatus={updateBookingStatus}
+        />
+
+        {/* Recent Reservations Preview */}
+        <section className="rounded-[12px] border border-[var(--adm-border)] bg-[var(--adm-card)] overflow-hidden">
+          <div className="px-5 sm:px-6 py-4 border-b border-[var(--adm-border)] flex items-center justify-between gap-4">
+            <div>
+              <h2 className="text-[16px] font-semibold text-[var(--adm-text)]">
+                Recent Reservations
+              </h2>
+              <p className="text-[13px] text-[var(--adm-muted)]">
+                Latest guest submissions across all suites
+              </p>
+            </div>
+            <Link
+              href="/admin/bookings"
+              className="inline-flex items-center gap-1.5 text-[13.5px] font-medium text-[var(--adm-accent)] hover:underline"
+            >
+              View all
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-[var(--adm-subtle)] border-b border-[var(--adm-border)] text-[12px] font-semibold text-[var(--adm-muted)]">
+                <tr>
+                  <th className="px-5 py-3">Reference</th>
+                  <th className="px-4 py-3">Guest</th>
+                  <th className="px-4 py-3">Room</th>
+                  <th className="px-4 py-3">Stay Dates</th>
+                  <th className="px-4 py-3">Total</th>
+                  <th className="px-5 py-3">Status</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--adm-border)] text-[14px]">
+                {filteredBookings.slice(0, 6).map((b) => (
+                  <tr
+                    key={b.id}
+                    className="hover:bg-[var(--adm-active-nav)]/45 transition-colors"
+                  >
+                    <td className="px-5 py-3.5 admin-mono text-[12.5px] text-[var(--adm-text-sec)]">
+                      {b.id}
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-[var(--adm-text)]">
+                      {b.guestName}
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--adm-text-sec)]">
+                      {b.roomName}
+                    </td>
+                    <td className="px-4 py-3.5 text-[var(--adm-text-sec)] tabular-nums">
+                      {b.checkIn} → {b.checkOut}
+                    </td>
+                    <td className="px-4 py-3.5 font-medium text-[var(--adm-text)] tabular-nums">
+                      ${b.totalAmount}
+                    </td>
+                    <td className="px-5 py-3.5">
+                      <StatusBadge label={b.status} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </AdminLayout>
   );
 }

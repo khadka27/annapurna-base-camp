@@ -1,162 +1,176 @@
 "use client";
 
-import React, { useState, useEffect, useRef } from "react";
+import React, { useState, useEffect, useCallback, useRef } from "react";
 import Link from "next/link";
 import { useCms } from "@/context/CmsContext";
 import { HeroBookingBar } from "@/components/HeroBookingBar";
+import { Container } from "@/components/layout/Container";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export function DynamicHero() {
   const { heroConfig, setSelectedRoomForBooking, rooms } = useCms();
   const [currentSlide, setCurrentSlide] = useState(0);
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const touchStartX = useRef<number | null>(null);
+
+  const slides = heroConfig.slides || [];
+  const slideCount = slides.length;
+
+  const nextSlide = useCallback(() => {
+    if (slideCount === 0) return;
+    setCurrentSlide((prev) => (prev + 1) % slideCount);
+  }, [slideCount]);
+
+  const prevSlide = useCallback(() => {
+    if (slideCount === 0) return;
+    setCurrentSlide((prev) => (prev - 1 + slideCount) % slideCount);
+  }, [slideCount]);
 
   useEffect(() => {
-    if (!heroConfig.slides || heroConfig.slides.length === 0) return;
-    const interval = setInterval(() => {
-      setCurrentSlide((prev) => (prev + 1) % heroConfig.slides.length);
-    }, heroConfig.autoSlideSpeed || 5000);
+    if (slideCount <= 1) return;
+    const interval = setInterval(nextSlide, heroConfig.autoSlideSpeed || 6500);
     return () => clearInterval(interval);
-  }, [heroConfig.slides, heroConfig.autoSlideSpeed]);
+  }, [slideCount, heroConfig.autoSlideSpeed, nextSlide]);
 
-  // Snow Canvas Overlay Effect
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-
-    let animationFrameId: number;
-    let width = (canvas.width = window.innerWidth);
-    let height = (canvas.height = window.innerHeight);
-
-    const handleResize = () => {
-      if (!canvas) return;
-      width = canvas.width = window.innerWidth;
-      height = canvas.height = window.innerHeight;
-    };
-    window.addEventListener("resize", handleResize);
-
-    const particlesCount = 45;
-    const particles = Array.from({ length: particlesCount }).map(() => ({
-      x: Math.random() * width,
-      y: Math.random() * height,
-      radius: Math.random() * 2.5 + 1,
-      density: Math.random() * 0.8 + 0.2,
-      opacity: Math.random() * 0.7 + 0.3,
-    }));
-
-    const render = () => {
-      ctx.clearRect(0, 0, width, height);
-
-      particles.forEach((p) => {
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2, false);
-        ctx.fillStyle = `rgba(248, 250, 252, ${p.opacity})`;
-        ctx.fill();
-
-        p.y += p.density * 0.8;
-        p.x += Math.sin(p.y / 30) * 0.5;
-
-        if (p.y > height) {
-          p.y = -10;
-          p.x = Math.random() * width;
-        }
-      });
-
-      animationFrameId = requestAnimationFrame(render);
-    };
-
-    render();
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-      cancelAnimationFrame(animationFrameId);
-    };
-  }, []);
+  const handleBookNow = () => {
+    if (rooms && rooms.length > 0) {
+      setSelectedRoomForBooking(rooms[0]);
+    }
+  };
 
   return (
-    <section className="relative min-h-screen flex items-center justify-center pt-20 sm:pt-28 pb-6 sm:pb-10 bg-[#395371]">
-      {/* Background Slideshow & Snow Overlay (isolated with overflow-hidden so foreground popovers never get clipped) */}
-      <div className="absolute inset-0 overflow-hidden pointer-events-none">
-        {heroConfig.slides.map((slide, idx) => (
-          <div
-            key={slide.id}
-            className={`absolute inset-0 transition-opacity duration-1000 ease-in-out ${
-              idx === currentSlide ? "opacity-100" : "opacity-0"
-            }`}
-          >
-            <img
-              src={slide.image}
-              alt={slide.tag}
-              className="w-full h-full object-cover transform scale-105 transition-transform duration-[10000ms]"
-            />
-            {heroConfig.showOverlay && (
-              <div className="absolute inset-0 bg-gradient-to-t from-[#395371] via-[#395371]/60 to-[#395371]/30" />
-            )}
-          </div>
-        ))}
+    <section
+      className="relative bg-white"
+      onTouchStart={(e) => {
+        touchStartX.current = e.touches[0].clientX;
+      }}
+      onTouchEnd={(e) => {
+        if (touchStartX.current === null) return;
+        const diff = touchStartX.current - e.changedTouches[0].clientX;
+        if (diff > 50) nextSlide();
+        if (diff < -50) prevSlide();
+        touchStartX.current = null;
+      }}
+    >
+      {/* Full-Bleed Mountain Hero */}
+      <div className="relative min-h-[85svh] lg:min-h-[92svh] flex items-center pt-28 pb-32 sm:pb-40 overflow-hidden bg-[#09151D]">
+        <div className="absolute inset-0 pointer-events-none">
+          {slides.map((slide, idx) => (
+            <div
+              key={slide.id}
+              className={`absolute inset-0 transition-opacity duration-1000 ease-out ${
+                idx === currentSlide ? "opacity-100" : "opacity-0"
+              }`}
+            >
+              <img
+                src={slide.image}
+                alt={slide.tag || "Annapurna Base Camp"}
+                className={`w-full h-full object-cover object-center transition-transform duration-[10000ms] ease-out ${
+                  idx === currentSlide ? "scale-[1.04]" : "scale-100"
+                }`}
+              />
+            </div>
+          ))}
 
-        {/* Snow Particles */}
-        <canvas ref={canvasRef} className="absolute inset-0 opacity-70" />
+          <div
+            className="absolute inset-0"
+            style={{
+              background:
+                "linear-gradient(95deg, rgba(9,21,29,0.78) 0%, rgba(9,21,29,0.44) 50%, rgba(9,21,29,0.18) 100%)",
+            }}
+          />
+          <div
+            className="absolute inset-x-0 bottom-0 h-44"
+            style={{
+              background:
+                "linear-gradient(to top, rgba(9,21,29,0.65) 0%, transparent 100%)",
+            }}
+          />
+        </div>
+
+        {/* Left-Aligned Editorial Composition */}
+        <Container className="relative z-10">
+          <div className="max-w-3xl space-y-6">
+            <div className="space-y-1">
+              <p className="text-editorial-label text-[#F2B465]">
+                Annapurna Base Camp, Nepal
+              </p>
+              <p className="text-xs font-medium tracking-[0.14em] uppercase text-[#B7C5CE]">
+                4,130 Metres Above Sea Level
+              </p>
+            </div>
+
+            <h1 className="text-hero text-[#F5F7F8]">
+              Annapurna
+              <span className="block">Guest House</span>
+            </h1>
+
+            <p className="text-base sm:text-lg lg:text-xl text-[#F5F7F8]/90 leading-[1.7] max-w-[52ch]">
+              Warm rooms, homemade meals and a place to rest beneath the
+              Annapurna peaks.
+            </p>
+
+            <div className="flex flex-wrap items-center gap-4 pt-2">
+              <button
+                type="button"
+                onClick={handleBookNow}
+                className="px-7 py-3.5 rounded-lg bg-[#E9A34A] hover:bg-[#C58A3C] text-[#14242D] text-[15px] font-semibold transition-colors cursor-pointer min-h-[48px]"
+              >
+                Book Your Stay
+              </button>
+
+              <Link
+                href="/rooms"
+                className="px-7 py-3.5 rounded-lg border border-white/35 bg-white/10 hover:bg-white/20 backdrop-blur-sm text-white text-[15px] font-semibold transition-colors min-h-[48px] inline-flex items-center"
+              >
+                Explore Rooms
+              </Link>
+            </div>
+          </div>
+        </Container>
+
+        {/* Minimal Carousel Progress & Arrows */}
+        {slideCount > 1 && (
+          <div className="absolute bottom-24 sm:bottom-28 right-5 sm:right-10 lg:right-16 z-20 flex items-center gap-3">
+            <div className="hidden sm:flex items-center gap-1.5 mr-1">
+              {slides.map((_, idx) => (
+                <button
+                  key={idx}
+                  type="button"
+                  onClick={() => setCurrentSlide(idx)}
+                  aria-label={`Slide ${idx + 1}`}
+                  className={`h-[2px] transition-all duration-300 cursor-pointer ${
+                    idx === currentSlide
+                      ? "w-8 bg-[#F2B465]"
+                      : "w-3 bg-white/40 hover:bg-white/75"
+                  }`}
+                />
+              ))}
+            </div>
+            <button
+              type="button"
+              onClick={prevSlide}
+              aria-label="Previous slide"
+              className="w-10 h-10 rounded-lg border border-white/25 bg-[#09151D]/40 hover:bg-[#09151D]/70 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <button
+              type="button"
+              onClick={nextSlide}
+              aria-label="Next slide"
+              className="w-10 h-10 rounded-lg border border-white/25 bg-[#09151D]/40 hover:bg-[#09151D]/70 text-white flex items-center justify-center transition-colors cursor-pointer"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
+          </div>
+        )}
       </div>
 
-      <div className="relative z-20 max-w-6xl mx-auto px-2.5 sm:px-6 lg:px-8 text-center space-y-4 sm:space-y-6 lg:space-y-8 w-full">
-        {/* Mountain Badge */}
-        <div className="inline-flex items-center gap-2 px-3 py-1.5 sm:px-4 sm:py-2 rounded-full bg-white/10 backdrop-blur-xl border border-white/20 text-[11px] sm:text-sm font-semibold text-white shadow-xl max-w-[95%]">
-          <svg className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#4F9CF9] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 10V3L4 14h7v7l9-11h-7z" />
-          </svg>
-          <span className="truncate">{heroConfig.badge || "Stay Above the Clouds • Annapurna Base Camp • 4,130m"}</span>
-        </div>
-
-        {/* Hero Copy */}
-        <div className="space-y-2 sm:space-y-4 max-w-4xl mx-auto">
-          <h1 className="text-2xl sm:text-5xl lg:text-7xl font-black text-white tracking-tight leading-tight sm:leading-none">
-            {heroConfig.title || "Wake Up Among the Himalayas"}
-          </h1>
-          <p className="text-xs sm:text-base lg:text-xl text-slate-200/90 max-w-3xl mx-auto leading-relaxed line-clamp-3 sm:line-clamp-none">
-            {heroConfig.subtitle}
-          </p>
-        </div>
-
-        {/* Hero CTA Buttons - Responsive Inline on Mobile */}
-        <div className="flex flex-row items-center justify-center gap-2.5 sm:gap-4 pt-1 max-w-sm sm:max-w-none mx-auto w-full">
-          <button
-            onClick={() => setSelectedRoomForBooking(rooms[0])}
-            className="flex-1 sm:flex-initial px-4 sm:px-8 py-2.5 sm:py-3.5 rounded-xl font-bold text-white bg-[#F97316] hover:bg-[#ea6200] shadow-xl shadow-[#F97316]/30 transition-all flex items-center justify-center gap-1.5 sm:gap-2.5 text-xs sm:text-base cursor-pointer"
-          >
-            <span>Book Your Stay</span>
-            <svg className="w-3.5 h-3.5 sm:w-5 sm:h-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M14 5l7 7m0 0l-7 7m7-7H3" />
-            </svg>
-          </button>
-
-          <Link
-            href="/rooms"
-            className="flex-1 sm:flex-initial px-4 sm:px-8 py-2.5 sm:py-3.5 rounded-xl font-semibold text-white bg-white/10 hover:bg-white/15 border border-white/20 backdrop-blur-md transition-all flex items-center justify-center gap-1.5 sm:gap-2 text-xs sm:text-base"
-          >
-            <span>Explore Rooms</span>
-            <svg className="w-3.5 h-3.5 sm:w-5 sm:h-5 text-[#4F9CF9] shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-5 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4" />
-            </svg>
-          </Link>
-        </div>
-
-        {/* Glassmorphic Custom Reservation Bar with Custom Calendar & Dropdowns */}
-        <HeroBookingBar />
-
-        {/* Slide Indicator Dots */}
-        <div className="flex items-center justify-center gap-2 pt-2">
-          {heroConfig.slides.map((_, idx) => (
-            <button
-              key={idx}
-              onClick={() => setCurrentSlide(idx)}
-              className={`h-2 rounded-full transition-all cursor-pointer ${
-                idx === currentSlide ? "w-8 bg-[#4F9CF9]" : "w-2 bg-white/40 hover:bg-white/70"
-              }`}
-            />
-          ))}
-        </div>
+      {/* Floating Reservation Bar */}
+      <div className="relative z-30 -mt-16 sm:-mt-20 pb-8">
+        <Container>
+          <HeroBookingBar />
+        </Container>
       </div>
     </section>
   );

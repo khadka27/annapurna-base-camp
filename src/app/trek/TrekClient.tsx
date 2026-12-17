@@ -9,46 +9,42 @@ import { HighlightsGrid } from "@/components/HighlightsGrid";
 import { BookingModal } from "@/components/BookingModal";
 import { AdminDashboard } from "@/components/AdminDashboard";
 import { Footer } from "@/components/Footer";
+import { ScrollProgress } from "@/components/animations/ScrollProgress";
+import { PageTransition } from "@/components/animations/PageTransition";
+import { InnerPageHero } from "@/components/shared/InnerPageHero";
+import { TrekOverviewStrip } from "@/components/trek/TrekOverviewStrip";
+import { ElevationChart } from "@/components/trek/ElevationChart";
+import { TrekFAQ } from "@/components/trek/TrekFAQ";
 
 export default function TrekClient() {
   return (
-    <div className="min-h-screen flex flex-col bg-[#395371] text-white">
+    <div className="min-h-screen flex flex-col bg-white text-[#0F141C]">
       <GlassNavbar />
-      <main className="flex-grow">
-        {/* Trek Guide Header */}
-        <section className="pt-28 pb-16 sm:pt-36 sm:pb-20 bg-[#395371] text-white text-center px-4 relative overflow-hidden border-b border-white/10 group">
-          {/* Subtle Ambient Peak Background */}
-          <div
-            className="absolute inset-0 bg-cover bg-center bg-no-repeat opacity-25 transition-transform duration-700 group-hover:scale-105 pointer-events-none"
-            style={{ backgroundImage: `url('/images/Annapurna-Base-Camp.jpg')` }}
+      <ScrollProgress />
+
+      <main className="flex-1">
+        <PageTransition>
+          <InnerPageHero
+            eyebrow="Official Expedition Guide"
+            headingRegular="The Journey"
+            headingAccent="to Annapurna."
+            description="Interactive 10-day route itinerary, altitude profile from 820m to 4,130m, ACAP & TIMS permit requirements, and gear preparation guidance."
+            imageSrc="/images/gallery/himalayan-prayer-flags-abc.jpg"
+            imageAlt="Annapurna Sanctuary trekking trail with Himalayan prayer flags"
+            breadcrumbs={[{ label: "ABC Trek Guide" }]}
+            metaPill="10 Days · Max 4,130 m"
           />
-          <div className="absolute inset-0 bg-gradient-to-b from-[#395371]/90 via-[#395371]/80 to-[#395371] pointer-events-none" />
 
-          <div className="max-w-4xl mx-auto space-y-4 relative z-10">
-            <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-white/10 text-[#F97316] text-xs font-mono font-bold uppercase backdrop-blur-md border border-[#F97316]/30">
-              <span>OFFICIAL EXPEDITION GUIDE</span>
-            </div>
-            <h1 className="text-4xl sm:text-6xl font-extrabold text-white tracking-tight">
-              Annapurna Base Camp Trek (4,130m)
-            </h1>
-            <p className="text-slate-300 text-base sm:text-lg max-w-2xl mx-auto leading-relaxed">
-              Complete day-by-day 10-day route map, elevation scaling charts, gear preparation checklist, and AMS altitude safety protocols.
-            </p>
-          </div>
-        </section>
-
-        {/* 10-Day Route Map */}
-        <ItineraryExplorer />
-
-        {/* Highlights */}
-        <HighlightsGrid />
-
-        {/* Packing Checklist & AMS Safety */}
-        <PreparationGuide />
-
-        {/* Permits, Guides & Porters Assistance */}
-        <PermitsAndGuidesSection />
+          <TrekOverviewStrip />
+          <ElevationChart />
+          <ItineraryExplorer />
+          <HighlightsGrid />
+          <PermitsAndGuidesSection />
+          <PreparationGuide />
+          <TrekFAQ />
+        </PageTransition>
       </main>
+
       <Footer />
       <BookingModal />
       <AdminDashboard />

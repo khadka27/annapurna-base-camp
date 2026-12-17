@@ -1,260 +1,533 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { Suspense, useEffect, useState } from "react";
+import { useSearchParams, useRouter, usePathname } from "next/navigation";
+import { useTheme } from "next-themes";
+import {
+  AlertCircle,
+  CheckCircle2,
+  Eye,
+  EyeOff,
+  Globe,
+  KeyRound,
+  Monitor,
+  Moon,
+  Palette,
+  Save,
+  ShieldCheck,
+  Sun,
+} from "lucide-react";
+import { useCms } from "@/context/CmsContext";
 import { useToast } from "@/context/ToastContext";
-import { Lock, Mail, KeyRound, ShieldCheck, CheckCircle2, AlertCircle, Loader2 } from "lucide-react";
+import { AdminLayout } from "@/components/admin/layout/AdminLayout";
+import { PageHeader } from "@/components/admin/shared/PageHeader";
+import { ConfirmDialog } from "@/components/admin/shared/ConfirmDialog";
 
-export default function AdminAccountSettingsPage() {
-  const { toast, confirmModal } = useToast();
+type SettingsSection = "security" | "website" | "appearance";
+
+function AdminAccountInner() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const pathname = usePathname();
+  const { heroConfig, updateHeroConfig } = useCms();
+  const { toast } = useToast();
+  const { theme, setTheme } = useTheme();
+
+  const [section, setSection] = useState<SettingsSection>("security");
+
+  // Account Credentials State
   const [currentEmail, setCurrentEmail] = useState("");
+  const [adminName, setAdminName] = useState("");
   const [newEmail, setNewEmail] = useState("");
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
 
-  const [loading, setLoading] = useState(false);
-  const [fetching, setFetching] = useState(true);
-  const [statusMsg, setStatusMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [showCurrentPw, setShowCurrentPw] = useState(false);
+  const [showNewPw, setShowNewPw] = useState(false);
+  const [fetchingCreds, setFetchingCreds] = useState(true);
+  const [savingCreds, setSavingCreds] = useState(false);
+  const [credStatus, setCredStatus] = useState<{
+    type: "success" | "error";
+    text: string;
+  } | null>(null);
+  const [confirmCredOpen, setConfirmCredOpen] = useState(false);
 
-  const fetchCredentials = async () => {
-    try {
-      const res = await fetch("/api/admin/credentials");
-      const data = await res.json();
-      if (data.success && data.email) {
-        setCurrentEmail(data.email);
-        setNewEmail(data.email);
-      }
-    } catch (err) {
-      console.error("Failed to load admin email", err);
-    } finally {
-      setFetching(false);
-    }
-  };
+  // Website & WhatsApp Contact State
+  const [siteTitle, setSiteTitle] = useState(heroConfig.title);
+  const [seasonalBanner, setSeasonalBanner] = useState(
+    heroConfig.seasonalBanner
+  );
+  const [whatsappNumber, setWhatsappNumber] = useState(
+    heroConfig.whatsappNumber || "9779846063557"
+  );
+  const [savingWebsite, setSavingWebsite] = useState(false);
 
   useEffect(() => {
-    fetchCredentials();
+    const sec = searchParams?.get("section");
+    if (sec === "website") setSection("website");
+    else if (sec === "appearance") setSection("appearance");
+    else setSection("security");
+  }, [searchParams]);
+
+  useEffect(() => {
+    setSiteTitle(heroConfig.title);
+    setSeasonalBanner(heroConfig.seasonalBanner);
+    setWhatsappNumber(heroConfig.whatsappNumber || "9779846063557");
+  }, [heroConfig]);
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      try {
+        const res = await fetch("/api/admin/credentials");
+        const data = await res.json();
+        if (active && data?.success) {
+          setCurrentEmail(data.email || "");
+          setNewEmail(data.email || "");
+          setAdminName(data.name || "Himalayan Admin");
+        }
+      } catch {
+        // Fallback silently
+      } finally {
+        if (active) setFetchingCreds(false);
+      }
+    })();
+    return () => {
+      active = false;
+    };
   }, []);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const switchSection = (next: SettingsSection) => {
+    setSection(next);
+    const qs = next === "security" ? "" : `?section=${next}`;
+    router.replace(`${pathname}${qs}`, { scroll: false });
+  };
+
+  const handleValidateCredentials = (e: React.FormEvent) => {
     e.preventDefault();
-    setStatusMsg(null);
-
+    setCredStatus(null);
     if (!currentPassword) {
-      toast.warning("Please enter your current password to verify identity.", "Verification Needed");
-      setStatusMsg({ type: "error", text: "Please enter your current password to verify identity." });
+      setCredStatus({
+        type: "error",
+        text: "Please enter your current password to verify identity.",
+      });
       return;
     }
-
-    if (!newEmail || !newPassword) {
-      toast.warning("New email and new password cannot be blank.", "Validation Error");
-      setStatusMsg({ type: "error", text: "New email and new password cannot be blank." });
+    if (!newEmail.trim() || !newPassword) {
+      setCredStatus({
+        type: "error",
+        text: "New email and new password are required.",
+      });
       return;
     }
-
     if (newPassword !== confirmPassword) {
-      toast.warning("New password and confirmation password do not match!", "Password Mismatch");
-      setStatusMsg({ type: "error", text: "New password and confirmation password do not match!" });
+      setCredStatus({
+        type: "error",
+        text: "New password and confirmation password do not match.",
+      });
       return;
     }
-
     if (newPassword.length < 4) {
-      toast.warning("Password should be at least 4 characters long.", "Password Too Short");
-      setStatusMsg({ type: "error", text: "Password should be at least 4 characters long." });
+      setCredStatus({
+        type: "error",
+        text: "Password must be at least 4 characters long.",
+      });
       return;
     }
+    setConfirmCredOpen(true);
+  };
 
-    const ok = await confirmModal({
-      title: "Confirm Credentials Change",
-      message: `Are you sure you want to change your administrator email to "${newEmail}" and update your password? You will need these credentials to access the CMS.`,
-      confirmText: "Update Credentials",
-      type: "warning",
-    });
-    if (!ok) return;
-
+  const executeCredentialUpdate = async () => {
+    setSavingCreds(true);
     try {
-      setLoading(true);
       const res = await fetch("/api/admin/credentials", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           currentPassword,
-          newEmail,
+          newEmail: newEmail.trim(),
           newPassword,
         }),
       });
-
       const data = await res.json();
-
-      if (data.success) {
-        const msg = data.message || "Admin credentials updated successfully!";
-        toast.success(msg, "Credentials Saved");
-        setStatusMsg({
-          type: "success",
-          text: msg,
-        });
-        setCurrentEmail(data.email || newEmail);
+      if (data?.success) {
+        const msg = data.message || "Admin credentials updated successfully.";
+        setCredStatus({ type: "success", text: msg });
+        toast.success(msg);
+        setCurrentEmail(data.email || newEmail.trim());
         setCurrentPassword("");
         setNewPassword("");
         setConfirmPassword("");
+        setConfirmCredOpen(false);
       } else {
-        const err = data.message || "Failed to update credentials.";
-        toast.error(err, "Update Failed");
-        setStatusMsg({ type: "error", text: err });
+        const err = data?.message || "Failed to update credentials.";
+        setCredStatus({ type: "error", text: err });
+        toast.error(err);
+        setConfirmCredOpen(false);
       }
     } catch {
-      toast.error("Network error updating admin credentials.", "Network Error");
-      setStatusMsg({ type: "error", text: "Network error updating admin credentials." });
+      const err = "Network error updating administrator credentials.";
+      setCredStatus({ type: "error", text: err });
+      toast.error(err);
+      setConfirmCredOpen(false);
     } finally {
-      setLoading(false);
+      setSavingCreds(false);
     }
   };
 
+  const handleSaveWebsite = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingWebsite(true);
+    try {
+      await updateHeroConfig({
+        title: siteTitle,
+        seasonalBanner,
+        whatsappNumber,
+      });
+      toast.success("Website & WhatsApp configuration saved live.");
+    } finally {
+      setSavingWebsite(false);
+    }
+  };
+
+  const navItems: {
+    id: SettingsSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: "security", label: "Account & Security", icon: ShieldCheck },
+    { id: "website", label: "Website & Dispatch", icon: Globe },
+    { id: "appearance", label: "Appearance", icon: Palette },
+  ];
+
   return (
-    <div className="min-h-screen flex flex-col bg-[#395371] text-white">
-      <main className="flex-grow max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8 w-full">
-        {/* Header Bar */}
-        <div className="bg-white/5 p-6 sm:p-8 rounded-3xl border border-white/15 shadow-2xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 rounded-2xl bg-[#4F9CF9] text-[#395371] flex items-center justify-center font-bold shadow-lg">
-              <ShieldCheck className="w-6 h-6 text-[#395371]" />
-            </div>
-            <div>
-              <h1 className="text-2xl sm:text-3xl font-extrabold text-white tracking-tight">
-                Admin Account & Credentials Settings
-              </h1>
-              <span className="text-xs font-mono text-[#4F9CF9]">
-                POSTGRESQL DB AUTHENTICATION & LOGIN SECURITY
-              </span>
-            </div>
-          </div>
-        </div>
+    <AdminLayout>
+      <div className="space-y-6">
+        <PageHeader
+          title="Settings"
+          description="Manage administrator login security, website dispatch settings, and theme preferences."
+        />
 
-        {/* Credentials Form Panel */}
-        <div className="bg-white/5 p-6 sm:p-10 rounded-3xl border border-white/15 shadow-2xl space-y-8">
-          <div className="space-y-2 border-b border-white/10 pb-4">
-            <h2 className="text-lg font-bold text-white flex items-center gap-2">
-              <KeyRound className="w-5 h-5 text-[#4F9CF9]" /> Change Admin Login Credentials
-            </h2>
-            <p className="text-xs text-slate-300">
-              Update the master admin email and login password stored securely in your PostgreSQL database.
-            </p>
-          </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Settings Navigation */}
+          <nav
+            aria-label="Settings sections"
+            className="lg:col-span-3 rounded-[12px] border border-[var(--adm-border)] bg-[var(--adm-card)] p-2 flex lg:flex-col gap-1 overflow-x-auto"
+          >
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const active = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => switchSection(item.id)}
+                  className={`flex items-center gap-2.5 px-3 h-10 rounded-[8px] text-[13.5px] font-medium whitespace-nowrap transition-colors cursor-pointer text-left ${
+                    active
+                      ? "bg-[var(--adm-active-nav)] text-[var(--adm-text)]"
+                      : "text-[var(--adm-text-sec)] hover:text-[var(--adm-text)] hover:bg-[var(--adm-active-nav)]/50"
+                  }`}
+                >
+                  <Icon className="w-4 h-4 text-[var(--adm-muted)] shrink-0" />
+                  <span>{item.label}</span>
+                </button>
+              );
+            })}
+          </nav>
 
-          {/* Feedback Status Alert */}
-          {statusMsg && (
-            <div
-              className={`p-4 rounded-2xl border flex items-center gap-3 text-sm font-semibold ${
-                statusMsg.type === "success"
-                  ? "bg-[#16A34A]/20 border-[#16A34A]/40 text-emerald-200"
-                  : "bg-red-500/20 border-red-500/40 text-red-200"
-              }`}
-            >
-              {statusMsg.type === "success" ? (
-                <CheckCircle2 className="w-5 h-5 text-emerald-400 shrink-0" />
-              ) : (
-                <AlertCircle className="w-5 h-5 text-red-400 shrink-0" />
-              )}
-              <span>{statusMsg.text}</span>
-            </div>
-          )}
-
-          <form onSubmit={handleSubmit} className="space-y-6">
-            {/* Current Email Display */}
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-slate-300 uppercase tracking-wider block">
-                Current Registered Admin Email
-              </label>
-              <div className="bg-white/10 p-3.5 rounded-2xl border border-white/15 text-slate-200 font-mono text-sm flex items-center justify-between">
-                <span>{fetching ? "Loading..." : currentEmail || "admin@annapurna.com"}</span>
-                <span className="text-[10px] bg-white/10 px-2 py-0.5 rounded text-slate-300 uppercase">ACTIVE</span>
-              </div>
-            </div>
-
-            {/* Step 1: Verification */}
-            <div className="space-y-2 pt-2 border-t border-white/10">
-              <label className="text-xs font-bold text-[#F97316] uppercase tracking-wider block">
-                1. Verify Identity (Current Password)
-              </label>
-              <div className="relative">
-                <Lock className="w-4 h-4 text-slate-400 absolute left-4 top-4" />
-                <input
-                  type="password"
-                  required
-                  placeholder="Enter current admin password"
-                  value={currentPassword}
-                  onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full bg-white/10 border border-white/20 rounded-2xl pl-11 pr-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:border-[#F97316] text-sm"
-                />
-              </div>
-            </div>
-
-            {/* Step 2: New Email & Password */}
-            <div className="space-y-4 pt-2 border-t border-white/10">
-              <label className="text-xs font-bold text-[#4F9CF9] uppercase tracking-wider block">
-                2. New Login Credentials
-              </label>
-
-              <div className="space-y-1">
-                <label className="text-xs text-slate-300 block font-medium">New Admin Email</label>
-                <div className="relative">
-                  <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-4" />
-                  <input
-                    type="email"
-                    required
-                    placeholder="admin@annapurna.com"
-                    value={newEmail}
-                    onChange={(e) => setNewEmail(e.target.value)}
-                    className="w-full bg-white/10 border border-white/20 rounded-2xl pl-11 pr-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:border-[#4F9CF9] text-sm"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="space-y-1">
-                  <label className="text-xs text-slate-300 block font-medium">New Password</label>
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-4 top-4" />
-                    <input
-                      type="password"
-                      required
-                      placeholder="Enter new password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full bg-white/10 border border-white/20 rounded-2xl pl-11 pr-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:border-[#4F9CF9] text-sm"
-                    />
+          {/* Right Settings Panel */}
+          <div className="lg:col-span-9 space-y-6">
+            {section === "security" && (
+              <section className="rounded-[12px] border border-[var(--adm-border)] bg-[var(--adm-card)] p-6 sm:p-8 space-y-6">
+                <div className="pb-4 border-b border-[var(--adm-border)] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h2 className="text-[18px] font-semibold text-[var(--adm-text)] flex items-center gap-2">
+                      <KeyRound className="w-4 h-4 text-[var(--adm-accent)]" />
+                      Admin Credentials &amp; Security
+                    </h2>
+                    <p className="text-[13.5px] text-[var(--adm-muted)] mt-1">
+                      Signed in as{" "}
+                      <strong className="text-[var(--adm-text)]">
+                        {adminName || "Administrator"}
+                      </strong>{" "}
+                      ({fetchingCreds ? "Loading..." : currentEmail || "admin@annapurna.com"})
+                    </p>
                   </div>
                 </div>
 
-                <div className="space-y-1">
-                  <label className="text-xs text-slate-300 block font-medium">Confirm New Password</label>
-                  <div className="relative">
-                    <KeyRound className="w-4 h-4 text-slate-400 absolute left-4 top-4" />
+                {credStatus && (
+                  <div
+                    role="alert"
+                    className={`p-3.5 rounded-[10px] border text-[13.5px] flex items-center gap-2.5 ${
+                      credStatus.type === "success"
+                        ? "bg-[var(--adm-success-bg)] border-transparent text-[var(--adm-success)]"
+                        : "bg-[var(--adm-danger-bg)] border-transparent text-[var(--adm-danger)]"
+                    }`}
+                  >
+                    {credStatus.type === "success" ? (
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                    ) : (
+                      <AlertCircle className="w-4 h-4 shrink-0" />
+                    )}
+                    <span>{credStatus.text}</span>
+                  </div>
+                )}
+
+                <form
+                  onSubmit={handleValidateCredentials}
+                  className="space-y-5 max-w-[620px]"
+                >
+                  <div>
+                    <label className="text-[13px] font-medium text-[var(--adm-text)] block mb-1.5">
+                      Current Password *
+                    </label>
+                    <div className="relative">
+                      <input
+                        type={showCurrentPw ? "text" : "password"}
+                        required
+                        value={currentPassword}
+                        onChange={(e) => setCurrentPassword(e.target.value)}
+                        placeholder="Verify current administrator password"
+                        className="w-full h-10 pl-3 pr-10 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[14px] text-[var(--adm-text)] focus:outline-none focus:border-[var(--adm-accent)]"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setShowCurrentPw((v) => !v)}
+                        aria-label="Toggle current password visibility"
+                        className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[var(--adm-muted)] cursor-pointer"
+                      >
+                        {showCurrentPw ? (
+                          <EyeOff className="w-4 h-4" />
+                        ) : (
+                          <Eye className="w-4 h-4" />
+                        )}
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="text-[13px] font-medium text-[var(--adm-text)] block mb-1.5">
+                      Administrator Email *
+                    </label>
                     <input
-                      type="password"
+                      type="email"
                       required
-                      placeholder="Re-enter new password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      className="w-full bg-white/10 border border-white/20 rounded-2xl pl-11 pr-4 py-3 text-white placeholder-slate-400 focus:outline-none focus:border-[#4F9CF9] text-sm"
+                      value={newEmail}
+                      onChange={(e) => setNewEmail(e.target.value)}
+                      placeholder="admin@annapurna.com"
+                      className="w-full h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[14px] text-[var(--adm-text)] focus:outline-none focus:border-[var(--adm-accent)]"
                     />
                   </div>
-                </div>
-              </div>
-            </div>
 
-            {/* Save Button */}
-            <div className="pt-4 flex justify-end">
-              <button
-                type="submit"
-                disabled={loading}
-                className="px-8 py-3.5 rounded-2xl bg-[#16A34A] hover:bg-[#138a3e] text-white font-extrabold text-sm shadow-xl shadow-[#16A34A]/30 transition-all flex items-center gap-2 disabled:opacity-50 cursor-pointer"
-              >
-                {loading ? <Loader2 className="w-5 h-5 animate-spin" /> : "Save New Admin Credentials"}
-              </button>
-            </div>
-          </form>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div>
+                      <label className="text-[13px] font-medium text-[var(--adm-text)] block mb-1.5">
+                        New Password *
+                      </label>
+                      <div className="relative">
+                        <input
+                          type={showNewPw ? "text" : "password"}
+                          required
+                          value={newPassword}
+                          onChange={(e) => setNewPassword(e.target.value)}
+                          placeholder="Enter new password"
+                          className="w-full h-10 pl-3 pr-10 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[14px] text-[var(--adm-text)] focus:outline-none focus:border-[var(--adm-accent)]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => setShowNewPw((v) => !v)}
+                          aria-label="Toggle new password visibility"
+                          className="absolute right-2 top-1/2 -translate-y-1/2 w-8 h-8 flex items-center justify-center text-[var(--adm-muted)] cursor-pointer"
+                        >
+                          {showNewPw ? (
+                            <EyeOff className="w-4 h-4" />
+                          ) : (
+                            <Eye className="w-4 h-4" />
+                          )}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="text-[13px] font-medium text-[var(--adm-text)] block mb-1.5">
+                        Confirm New Password *
+                      </label>
+                      <input
+                        type={showNewPw ? "text" : "password"}
+                        required
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        placeholder="Confirm password"
+                        className="w-full h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[14px] text-[var(--adm-text)] focus:outline-none focus:border-[var(--adm-accent)]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="pt-2">
+                    <button
+                      type="submit"
+                      disabled={savingCreds}
+                      className="inline-flex items-center gap-2 h-10 px-5 rounded-[9px] bg-[var(--adm-primary)] hover:bg-[var(--adm-primary-hover)] text-[var(--adm-primary-fg)] text-[13.5px] font-medium cursor-pointer"
+                    >
+                      <Save className="w-4 h-4" />
+                      Save New Credentials
+                    </button>
+                  </div>
+                </form>
+              </section>
+            )}
+
+            {section === "website" && (
+              <section className="rounded-[12px] border border-[var(--adm-border)] bg-[var(--adm-card)] p-6 sm:p-8 space-y-6">
+                <div className="pb-4 border-b border-[var(--adm-border)]">
+                  <h2 className="text-[18px] font-semibold text-[var(--adm-text)]">
+                    Website &amp; Booking Dispatch Settings
+                  </h2>
+                  <p className="text-[13.5px] text-[var(--adm-muted)] mt-1">
+                    Configure the official WhatsApp number and seasonal announcement stored in HeroConfig.
+                  </p>
+                </div>
+
+                <form
+                  onSubmit={handleSaveWebsite}
+                  className="space-y-5 max-w-[620px]"
+                >
+                  <div>
+                    <label className="text-[13px] font-medium text-[var(--adm-text)] block mb-1.5">
+                      Primary Site Headline
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={siteTitle}
+                      onChange={(e) => setSiteTitle(e.target.value)}
+                      className="w-full h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[14px] text-[var(--adm-text)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[13px] font-medium text-[var(--adm-text)] block mb-1.5">
+                      Seasonal Banner Announcement
+                    </label>
+                    <input
+                      type="text"
+                      value={seasonalBanner}
+                      onChange={(e) => setSeasonalBanner(e.target.value)}
+                      className="w-full h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] text-[14px] text-[var(--adm-text)]"
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-[13px] font-medium text-[var(--adm-text)] block mb-1.5">
+                      Official WhatsApp Dispatch Number
+                    </label>
+                    <input
+                      type="text"
+                      required
+                      value={whatsappNumber}
+                      onChange={(e) => setWhatsappNumber(e.target.value)}
+                      className="w-full h-10 px-3 rounded-[9px] border border-[var(--adm-border)] bg-[var(--adm-card)] admin-mono text-[14px] text-[var(--adm-text)]"
+                    />
+                    <p className="mt-1.5 text-[12px] text-[var(--adm-muted)]">
+                      Used for instant booking reservation summaries dispatched from the website modal.
+                    </p>
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={savingWebsite}
+                    className="inline-flex items-center gap-2 h-10 px-5 rounded-[9px] bg-[var(--adm-primary)] hover:bg-[var(--adm-primary-hover)] text-[var(--adm-primary-fg)] text-[13.5px] font-medium cursor-pointer"
+                  >
+                    <Save className="w-4 h-4" />
+                    {savingWebsite ? "Saving..." : "Save Website Settings"}
+                  </button>
+                </form>
+              </section>
+            )}
+
+            {section === "appearance" && (
+              <section className="rounded-[12px] border border-[var(--adm-border)] bg-[var(--adm-card)] p-6 sm:p-8 space-y-6">
+                <div className="pb-4 border-b border-[var(--adm-border)]">
+                  <h2 className="text-[18px] font-semibold text-[var(--adm-text)]">
+                    Admin Appearance
+                  </h2>
+                  <p className="text-[13.5px] text-[var(--adm-muted)] mt-1">
+                    Choose light, dark, or system appearance for the management console. Public site styling stays unaffected.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-[620px]">
+                  {(
+                    [
+                      {
+                        id: "light",
+                        label: "Light Mode",
+                        desc: "Crisp neutral #F8F9FB canvas",
+                        icon: Sun,
+                      },
+                      {
+                        id: "dark",
+                        label: "Dark Mode",
+                        desc: "Focused #09090B obsidian surfaces",
+                        icon: Moon,
+                      },
+                      {
+                        id: "system",
+                        label: "System Preference",
+                        desc: "Follows OS color setting",
+                        icon: Monitor,
+                      },
+                    ] as const
+                  ).map((opt) => {
+                    const Icon = opt.icon;
+                    const active = theme === opt.id;
+                    return (
+                      <button
+                        key={opt.id}
+                        type="button"
+                        onClick={() => setTheme(opt.id)}
+                        className={`p-4 rounded-[12px] border text-left transition-all cursor-pointer space-y-2 ${
+                          active
+                            ? "border-[var(--adm-accent)] bg-[var(--adm-active-nav)] ring-2 ring-[var(--adm-accent)]/15"
+                            : "border-[var(--adm-border)] bg-[var(--adm-card)] hover:bg-[var(--adm-subtle)]"
+                        }`}
+                      >
+                        <Icon className="w-5 h-5 text-[var(--adm-text)]" />
+                        <p className="text-[14px] font-semibold text-[var(--adm-text)]">
+                          {opt.label}
+                        </p>
+                        <p className="text-[12px] text-[var(--adm-muted)]">
+                          {opt.desc}
+                        </p>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
+            )}
+          </div>
         </div>
-      </main>
-    </div>
+      </div>
+
+      <ConfirmDialog
+        open={confirmCredOpen}
+        title="Confirm credential update"
+        description={`Update administrator email to "${newEmail.trim()}" and save your new password?`}
+        confirmText="Update Credentials"
+        variant="warning"
+        loading={savingCreds}
+        onConfirm={executeCredentialUpdate}
+        onCancel={() => setConfirmCredOpen(false)}
+      />
+    </AdminLayout>
+  );
+}
+
+export default function AdminAccountSettingsPage() {
+  return (
+    <Suspense fallback={<AdminLayout><div className="h-64" /></AdminLayout>}>
+      <AdminAccountInner />
+    </Suspense>
   );
 }

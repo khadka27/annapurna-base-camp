@@ -129,18 +129,18 @@ const DEFAULT_HERO: HeroConfig = {
   slides: [
     {
       id: "1",
-      image: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=1920&q=80",
+      image: "https://images.unsplash.com/photo-1544735716-392fe2489ffa?auto=format&fit=crop&w=2400&q=85",
       tag: "ANNAPURNA SANCTUARY • 4,130M",
     },
     {
       id: "2",
-      image: "https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1920&q=80",
-      tag: "FISHTAIL SUNRISE PANORAMA",
+      image: "https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?auto=format&fit=crop&w=2400&q=85",
+      tag: "HIMALAYAN SUNRISE PANORAMA",
     },
     {
       id: "3",
-      image: "https://images.unsplash.com/photo-1486870591958-9b9d0d1dda99?auto=format&fit=crop&w=1920&q=80",
-      tag: "ALPINE LUXURY LODGING",
+      image: "https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=2400&q=85",
+      tag: "ALPINE MOUNTAIN RIDGE",
     },
   ],
 };

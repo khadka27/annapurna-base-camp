@@ -49,41 +49,58 @@ export function CustomSelect({
   return (
     <div ref={ref} className={`relative ${className}`} id={id}>
       {label && (
-        <label className="text-xs font-bold text-[#4F9CF9] block mb-1.5 uppercase tracking-wider">
+        <label
+          className={`text-xs font-medium block mb-1.5 ${
+            dark ? "text-slate-300" : "text-[#53616B]"
+          }`}
+        >
           {label}
-          {required && <span className="text-red-400 ml-0.5">*</span>}
+          {required && <span className="text-[#B93C3C] ml-0.5">*</span>}
         </label>
       )}
 
-      {/* Trigger button */}
       <button
         type="button"
         onClick={() => setOpen(!open)}
-        className={`w-full flex items-center justify-between px-4 py-2.5 rounded-xl border text-sm font-semibold transition-all duration-200 cursor-pointer focus:outline-none ${
-          open
-            ? "border-[#4F9CF9] bg-[#4F9CF9]/10 shadow-[0_0_0_3px_rgba(79,156,249,0.25)]"
-            : dark
-            ? "border-white/20 bg-white/10 hover:bg-white/15 hover:border-[#4F9CF9]/60"
-            : "border-slate-300 bg-white hover:border-[#4F9CF9]"
+        className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-lg border text-sm transition-colors cursor-pointer focus:outline-none min-h-[44px] ${
+          dark
+            ? open
+              ? "border-[#4F9CF9] bg-[#4F9CF9]/10 text-white"
+              : "border-white/20 bg-white/10 hover:bg-white/15 text-white"
+            : open
+            ? "border-[#112B3C] bg-white text-[#14242D]"
+            : "border-[#E1E7EA] bg-white hover:border-[#112B3C]/50 text-[#14242D]"
         }`}
       >
-        <span className={selected ? "text-white" : "text-slate-400"}>
+        <span
+          className={
+            selected
+              ? dark
+                ? "text-white"
+                : "text-[#14242D]"
+              : dark
+              ? "text-slate-400"
+              : "text-[#697781]"
+          }
+        >
           {selected ? selected.label : placeholder || "Select an option"}
         </span>
         <ChevronDown
-          className={`w-4 h-4 text-[#4F9CF9] shrink-0 transition-transform duration-200 ${
-            open ? "rotate-180" : ""
-          }`}
+          className={`w-4 h-4 shrink-0 transition-transform duration-200 ${
+            dark ? "text-[#4F9CF9]" : "text-[#697781]"
+          } ${open ? "rotate-180" : ""}`}
         />
       </button>
 
-      {/* Dropdown panel */}
       {open && (
-        <div className="absolute left-0 right-0 z-50 mt-2 rounded-2xl border border-white/20 bg-[#0F172A] shadow-2xl shadow-black/50 overflow-hidden backdrop-blur-xl animate-in">
-          {/* Header accent line */}
-          <div className="h-0.5 w-full bg-gradient-to-r from-[#395371] via-[#4F9CF9] to-[#395371]" />
-
-          <div className="py-1.5 max-h-60 overflow-y-auto">
+        <div
+          className={`absolute left-0 right-0 z-50 mt-1.5 rounded-xl border shadow-xl overflow-hidden ${
+            dark
+              ? "border-white/20 bg-[#0F172A] text-slate-200"
+              : "border-[#E1E7EA] bg-white text-[#14242D]"
+          }`}
+        >
+          <div className="py-1 max-h-60 overflow-y-auto">
             {options.map((option) => {
               const isSelected = option.value === value;
               return (
@@ -94,15 +111,23 @@ export function CustomSelect({
                     onChange(option.value);
                     setOpen(false);
                   }}
-                  className={`w-full flex items-center justify-between px-4 py-2.5 text-sm font-medium text-left transition-all duration-150 cursor-pointer group ${
-                    isSelected
-                      ? "bg-[#4F9CF9]/20 text-[#4F9CF9]"
-                      : "text-slate-200 hover:bg-white/10 hover:text-white"
+                  className={`w-full flex items-center justify-between px-3.5 py-2.5 text-sm text-left transition-colors cursor-pointer ${
+                    dark
+                      ? isSelected
+                        ? "bg-[#4F9CF9]/20 text-[#4F9CF9]"
+                        : "hover:bg-white/10"
+                      : isSelected
+                      ? "bg-[#F7F9FA] text-[#14242D] font-medium"
+                      : "hover:bg-[#F7F9FA] text-[#53616B]"
                   }`}
                 >
                   <span>{option.label}</span>
                   {isSelected && (
-                    <Check className="w-4 h-4 text-[#4F9CF9] shrink-0" />
+                    <Check
+                      className={`w-4 h-4 shrink-0 ${
+                        dark ? "text-[#4F9CF9]" : "text-[#112B3C]"
+                      }`}
+                    />
                   )}
                 </button>
               );
