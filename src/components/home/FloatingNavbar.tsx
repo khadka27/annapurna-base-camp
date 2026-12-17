@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { usePathname } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useCms } from "@/context/CmsContext";
@@ -17,24 +18,6 @@ const NAV_LINKS = [
   { href: "/trek", label: "ABC Trek Guide" },
   { href: "/contact", label: "Contact" },
 ];
-
-function MountainLogo({ className = "w-5 h-5" }: { className?: string }) {
-  return (
-    <svg
-      viewBox="0 0 28 28"
-      fill="none"
-      aria-hidden="true"
-      className={className}
-    >
-      <path
-        d="M3 22L10.5 9.5L15.5 17.5L19 12.5L25 22H3Z"
-        stroke="currentColor"
-        strokeWidth="1.8"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
 
 export function FloatingNavbar() {
   const { setSelectedRoomForBooking, rooms } = useCms();
@@ -117,15 +100,27 @@ export function FloatingNavbar() {
               : "max-w-full bg-transparent px-5 sm:px-8 lg:px-[42px] py-6 lg:py-[34px] text-white"
           }`}
         >
-          {/* Left: Brand Mark */}
+          {/* Left: Official Brand Lockup */}
           <Link
             href="/"
-            className="flex items-center gap-2.5 shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] rounded-full"
+            className="flex items-center shrink-0 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#2F6BFF] rounded-lg"
           >
-            <MountainLogo className="w-5 h-5 shrink-0" />
-            <span className="text-[15px] font-medium tracking-[-0.02em] whitespace-nowrap">
-              Annapurna Guest House
-            </span>
+            <Image
+              src={
+                isFloatingPill
+                  ? "/images/logo-annapurna-dark.png"
+                  : "/images/logo-annapurna-light.png"
+              }
+              alt="Annapurna Guest House"
+              width={160}
+              height={42}
+              priority
+              className={`w-auto object-contain transition-all duration-300 ${
+                isFloatingPill
+                  ? "h-7 sm:h-8 lg:h-9"
+                  : "h-8 sm:h-9 lg:h-10 drop-shadow-[0_1px_10px_rgba(8,14,24,0.45)]"
+              }`}
+            />
           </Link>
 
           {/* Center: Navigation Links with Framer Motion layoutId */}
@@ -228,12 +223,19 @@ export function FloatingNavbar() {
             aria-label="Mobile Navigation"
           >
             <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2.5">
-                <MountainLogo className="w-5 h-5 text-white" />
-                <span className="text-[15px] font-medium">
-                  Annapurna Guest House
-                </span>
-              </div>
+              <Link
+                href="/"
+                onClick={() => setMobileOpen(false)}
+                className="flex items-center shrink-0"
+              >
+                <Image
+                  src="/images/logo-annapurna-light.png"
+                  alt="Annapurna Guest House"
+                  width={160}
+                  height={42}
+                  className="h-8 sm:h-9 w-auto object-contain"
+                />
+              </Link>
               <button
                 type="button"
                 onClick={() => setMobileOpen(false)}

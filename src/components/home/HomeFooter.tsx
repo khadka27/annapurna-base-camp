@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { motion, useReducedMotion } from "framer-motion";
 import { useCms } from "@/context/CmsContext";
 import { useToast } from "@/context/ToastContext";
@@ -71,6 +72,15 @@ export function HomeFooter() {
         <ValeWaitlistFooter
           height={480}
           brand="Annapurna Guest House"
+          mark={
+            <Image
+              src="/images/logo-annapurna-emblem.png"
+              alt="Annapurna Guest House"
+              width={40}
+              height={40}
+              className="w-full h-full object-contain"
+            />
+          }
           headline="Your Himalayan Stay Awaits"
           subline="Receive seasonal trail conditions, weather updates, and room openings at 4,130 m."
           cta="Join Trail Updates"
@@ -144,9 +154,15 @@ export function HomeFooter() {
             className="py-14 sm:py-16 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10 lg:gap-12"
           >
             <div className="space-y-4">
-              <p className="text-[15px] font-medium text-white">
-                Annapurna Guest House &amp; Restaurant
-              </p>
+              <Link href="/" className="inline-block focus:outline-none focus-visible:ring-2 focus-visible:ring-[#B9C8FF] rounded-lg">
+                <Image
+                  src="/images/logo-annapurna-light.png"
+                  alt="Annapurna Guest House and Restaurant"
+                  width={210}
+                  height={55}
+                  className="h-10 sm:h-11 w-auto object-contain"
+                />
+              </Link>
               <p className="text-sm text-[#8B919B] leading-[1.6]">
                 Annapurna Base Camp (4,130 m), Kaski District, Nepal. Warm
                 mountain rooms, authentic local meals, and Gurung hospitality.

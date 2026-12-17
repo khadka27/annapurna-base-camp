@@ -114,7 +114,7 @@ export const metadata: Metadata = {
   icons: {
     icon: "/favicon.ico",
     shortcut: "/favicon.ico",
-    apple: "/images/Annapurna-Base-Camp.jpg",
+    apple: "/apple-touch-icon.png",
   },
   category: "travel",
 };
